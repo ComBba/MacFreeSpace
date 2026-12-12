@@ -1,59 +1,69 @@
-# MacBook Air에서 확인한 여유 공간 변화
+# MacBook Air field report
 
-2026년 12월 12일 17시 33분부터 17시 44분까지 같은 Mac의 Data 볼륨을 측정했습니다. 여유 공간은 **79,875,596,288바이트에서 86,027,599,872바이트로** 늘었습니다.
+[Back to MacFreeSpace](../../README.md#macbook-air-field-report) · [Download the report](DiskSpace-report.pdf) · [Live app capture](#later-live-reading)
 
-[제품 소개로 돌아가기](../../README.md#macbook-air-실측-사례) · [보고서 PDF](DiskSpace-report.pdf) · [정리 직후 앱 화면](07-app-after.png)
+On December 12, 2026, between 17:33 and 17:44 local time, free space on the same Data volume rose from **79,875,596,288 bytes to 86,027,599,872 bytes**.
 
-## 정리 직후의 앱 화면
+![Free space increased from 79.88 GB to 86.03 GB for a net gain of 6.15 GB](00-overview.png)
 
-열어 둔 앱은 앞서 읽은 수치를 표시하고 있어 시작 화면으로 돌아와 갱신했습니다. 아래는 macOS의 여유 공간 측정값과 대조한 뒤 저장한 원본 캡처입니다. 현재 미리보기에서 직접 실행할 수 있는 작업은 [정리 도구 안내](../../Desktop/README.md#정리-도구)에 있습니다.
+The seven report images summarize recorded measurements. We used Disk Space for inspection and local tools including npm, uv, APFS and verification scripts for cleanup. We did not capture the app at each step. The report omits private paths and filenames. See [what the preview can change](../../README.md#cleanup-tools).
 
-![정리 직후 앱의 여유 공간 86.03 GB 및 사용률 82.6%](07-app-after.png)
+The six measurements total 6,267,625,472 bytes. For logs we compared allocated bytes before and after archiving. The other five figures measure free space during each action. Disk activity continued between steps. The first and last volume readings give the **net gain of 6,152,003,584 bytes**.
 
-## 실제 정리 내역
+## Inactive CI dependencies
 
-다음 일곱 장은 실행 기록을 요약한 보고서의 스크린샷입니다. 각 단계를 실행하는 순간의 앱 화면은 따로 기록하지 않았습니다. npm, uv, APFS 기능과 로컬 검증 스크립트를 사용했고 개인 경로와 파일명은 공개 자료에서 제외했습니다.
+Removed packages that four idle build workspaces could reinstall. The four workspaces had 1, 1, 7 and 8 dependency folders. We verified the lockfiles and install commands, checked 87,026 ignored files and compared Git status before and after cleanup.
 
-![정리 전 79.88 GB, 정리 후 86.03 GB, 순증가 6.15 GB](00-overview.png)
+![Inactive CI dependencies, 17 folders, 2.17 GB measured](01-ci.png)
 
-여섯 항목의 측정값 합계는 6,267,625,472바이트입니다. 로그는 압축 전후의 할당량 차이이고 다른 다섯 항목은 해당 작업 구간의 여유 공간 변화입니다. 구간 사이의 쓰기와 다른 앱의 활동도 있어 **전체 순증가량은 처음과 끝을 비교한 6,152,003,584바이트**로 기록했습니다.
+The next build may need time and a network connection to reinstall packages. We skipped the active runner and a project with a modified lockfile.
 
-## 비활성 CI 의존성
+## Old npx caches
 
-빌드가 끝난 작업공간 4곳에서 다시 설치할 수 있는 패키지를 정리했습니다.
+Cleared cached tools that npx had downloaded for one-off commands. We checked 26,021 files across 11 entries unchanged for over 60 days. We kept one recently modified entry and verified that the other cache keys were intact.
 
-![비활성 CI 의존성 폴더 17개 · 2.17 GB · 작업 전후의 바이트 수와 검증 방법](01-ci.png)
+![Old npx caches, 11 entries, 1.53 GB measured](02-npx.png)
 
-## 오래된 npx 실행 캐시
+Requesting the same version may trigger a download. Node.js and npm stayed installed and both returned their version numbers after cleanup.
 
-일회성 명령을 실행하기 위해 내려받은 도구 중 오래된 항목을 정리했습니다.
+## Temporary test databases
 
-![오래된 npx 실행 캐시 11개 · 1.53 GB · 작업 전후의 바이트 수와 검증 방법](02-npx.png)
+Removed four databases and their temporary folders from completed large-file tests. Each database contained a 257 MiB block of zeros created by the test. We removed two test folders per pass after checking that they were no longer in use.
 
-## 완료된 검증 작업의 임시 DB
+![Temporary test databases, 4 databases, 1.08 GB measured](03-test-db.png)
 
-대용량 파일 처리를 시험할 때 만든 데이터베이스와 전용 임시 폴더를 정리했습니다.
+We kept the production databases and the latest test directory in each environment. Running the large-file test again can recreate the temporary data.
 
-![완료된 검증 작업의 임시 DB 4개 · 1.08 GB · 작업 전후의 바이트 수와 검증 방법](03-test-db.png)
+## APFS block sharing
 
-## APFS 중복 저장 블록 최적화
+Kept identical files at separate paths while letting APFS share their storage blocks. We checked 40 test browser files and one update archive. We verified SHA-256 hashes, paths, ownership, permissions, modification times and extended attributes.
 
-검증용 브라우저와 업데이트 캐시에서 내용이 같은 파일이 디스크 블록을 공유하게 했습니다.
+![APFS block sharing, 41 files, 0.92 GB measured](04-apfs.png)
 
-![APFS 중복 저장 블록 최적화 파일 41개 · 0.92 GB · 작업 전후의 바이트 수와 검증 방법](04-apfs.png)
+Each file remains independently editable. Changed blocks will take up additional space. The replacement files have new file IDs and status change times.
 
-## 과거 CI 로그 압축 보관
+## Archived CI logs
 
-90일 넘은 진단 로그를 ZIP 두 개로 묶고, 각 파일을 다시 풀어 내용을 확인했습니다.
+Packed logs older than 90 days into two ZIP archives and tested a full restore. Allocated space fell from 323,186,688 B to 23,560,192 B. We extracted every file, compared SHA-256 hashes and restored permissions and modification times.
 
-![과거 CI 로그 압축 보관 934개 · 0.30 GB · 작업 전후의 바이트 수와 검증 방법](05-logs.png)
+![Archived CI logs, 934 logs, 0.30 GB measured](05-logs.png)
 
-## 격리된 uv 캐시
+Extract the file you need from the ZIP in its original diagnostics folder. Two logs with extra file attributes stayed in their original form.
 
-종료된 Python 검증 작업이 별도로 사용하던 패키지 캐시를 정리했습니다.
+## Isolated uv caches
 
-![격리된 uv 캐시 2곳 · 0.27 GB · 작업 전후의 바이트 수와 검증 방법](06-uv.png)
+Cleared Python package caches from two completed verification jobs. We checked the uv cache markers, looked for active use and inspected 12,317 files. We targeted each cache separately and verified both paths were gone.
 
-## 확인한 범위
+![Isolated uv caches, 2 caches, 0.27 GB measured](06-uv.png)
 
-정리 후 활성 CI 러너, Android 에뮬레이터와 Orca가 실행 중이고 시간별 백업 24개가 유지된 것을 확인했습니다. 정리한 CI 작업공간 4곳의 Git 상태도 다시 대조했습니다. CI 전체 빌드를 다시 실행하지는 않았습니다. 캐시와 임시 자료가 다시 생긴 뒤의 장기 확보량은 측정하지 않았습니다.
+The default uv cache and project sources stayed in place. Recreating an old test environment may require downloading packages again.
+
+## What we verified
+
+After cleanup the active CI runner, Android emulator and Orca were running. All 24 hourly backups remained. We compared Git status in all four CI workspaces. We did not rerun the full builds or measure how much space remained free after caches regenerated.
+
+## Later live reading
+
+This is the English app running on the same Mac after the measurement window. It shows **84.78 GB** free. The immediate post-cleanup reading was **86.03 GB**. Only the readings from the measurement window count toward the reported gain.
+
+![English Disk Space start screen on the MacBook Air with 84.78 GB available and 82.9% used](07-app-live.png)

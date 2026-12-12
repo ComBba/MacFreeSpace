@@ -31,10 +31,10 @@ def review(root: Path, *, logs: bool = False, days: int = 30,
     path = str(local_root(root, contents=True))
     if (days < 1 or os.path.realpath(path) != path or not os.path.isdir(path)
             or not all(eligible(part) for part in Path(path).parts)):
-        raise ValueError("지원하지 않는 검사 범위")
+        raise ValueError("Unsupported scan scope")
     top = os.stat(path)
     if top.st_uid != os.getuid():
-        raise ValueError("본인 소유 폴더만 지원")
+        raise ValueError("Select a folder you own")
     limit = time.time() - days * 86400
     get_private = private_reader()
     totals: Counter[str] = Counter()
@@ -84,23 +84,23 @@ def review(root: Path, *, logs: bool = False, days: int = 30,
                 fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
                 with os.fdopen(fd, "rb") as stream:
                     if signature(s) != signature(os.fstat(fd)):
-                        raise ValueError("열기 직전 파일 변경")
+                        raise ValueError("File changed before opening")
                     payload = stream.read(s.st_size + 1)
                     if len(payload) != s.st_size or signature(os.fstat(fd)) != signature(s):
-                        raise ValueError("읽기 중 파일 변경")
+                        raise ValueError("File changed while reading")
                 if signature(os.stat(name, dir_fd=parent, follow_symlinks=False)) != signature(s):
-                    raise ValueError("경로 교체")
+                    raise ValueError("Path was replaced")
                 digest = hashlib.sha256(payload).digest()
                 if digest not in seen:
                     frame = zstd.compress(payload, level=3)
                     if zstd.decompress(frame) != payload:
-                        raise ValueError("복원 내용 불일치")
+                        raise ValueError("Restored content differs from the original")
                     totals["uniqueFrames"] += 1
                     totals["frameBytes"] += len(frame)
                     seen.add(digest)
                     if verify_paths:
                         if totals["frameBytes"] > 128 * 1024**2:
-                            raise ValueError("메모리 검증 한도 초과")
+                            raise ValueError("In-memory verification limit exceeded")
                         frames[digest] = frame
                 else:
                     totals["repeatedContent"] += 1
@@ -114,7 +114,7 @@ def review(root: Path, *, logs: bool = False, days: int = 30,
                             != (os.path.relpath(full, path), s.st_mode, s.st_mtime_ns,
                                 s.st_size, s.st_uid, s.st_gid)
                             or zstd.decompress(frames[bytes.fromhex(key)]) != payload):
-                        raise ValueError("경로별 데이터 불일치")
+                        raise ValueError("Data mismatch for individual path")
                     totals["verifiedPaths"] += 1
                 totals["indexBytes"] += len(record) + 1
                 totals["files"] += 1
@@ -135,17 +135,17 @@ def review(root: Path, *, logs: bool = False, days: int = 30,
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="한 소유자 폴더의 오래된 소스·문서 압축 효과를 메모리에서 모의 측정합니다.")
+    parser = argparse.ArgumentParser(description="Estimate compression savings for older source files and documents in a folder you own. All checks run in memory.")
     parser.add_argument("root", type=Path)
-    parser.add_argument("--logs", action="store_true", help="최상위 .log 파일만 조사")
+    parser.add_argument("--logs", action="store_true", help="inspect only top-level .log files")
     parser.add_argument("--days", type=int, default=30)
     parser.add_argument("--verify-paths", action="store_true",
-                        help="중복 경로도 각각 메모리에서 복원해 대조합니다. 프레임 상한 128MiB")
+                        help="restore and compare each path in memory, including duplicates (128 MiB frame limit)")
     args = parser.parse_args()
     try:
         report = review(args.root, logs=args.logs, days=args.days, verify_paths=args.verify_paths)
     except (OSError, ValueError, zstd.ZstdError) as exc:
-        parser.error(f"조사 중단 ({type(exc).__name__})")
+        parser.error(f"Inspection stopped ({type(exc).__name__})")
     print(json.dumps(report, sort_keys=True))
 
 

@@ -16,7 +16,7 @@ def _ids(value: object) -> set[str] | None:
 
 
 def evaluate(area: str, facts: dict[str, object]) -> dict[str, object]:
-    """읽기 전용 사실 판정. select는 검토 가능이며 실행 권한이 아니다."""
+    """Classify evidence without modifying files. A select decision allows review only."""
     def yes(key: str) -> bool:
         return facts.get(key) is True
 

@@ -65,13 +65,13 @@ def local_root(root: Path, *, contents: bool = False) -> Path:
     reject = content_excluded if contents else excluded
     if any(reject(p) for p in local.parts) or (contents and path in (Path("/"), Path.home(),
             Path("/Users"), Path("/System/Volumes/Data"), Path("/System/Volumes/Data/Users"))):
-        raise ValueError("지원하지 않는 검사 범위")
+        raise ValueError("Unsupported scan scope")
     if path.resolve(strict=True) != path:
-        raise ValueError("링크를 경유하는 검사 범위")
+        raise ValueError("Scan path crosses a symbolic link")
     info = path.lstat()
     if (not stat.S_ISDIR(info.st_mode) or getattr(info, "st_flags", 0) & DATALESS
             or (sys.platform == "darwin" and info.st_dev != os.stat("/System/Volumes/Data").st_dev)):
-        raise ValueError("로컬 Data 볼륨의 폴더 필요")
+        raise ValueError("Choose a folder on the local Data volume")
     return path
 
 
@@ -241,7 +241,7 @@ def scan(root: Path, *, skip_private: bool = False) -> dict[str, object]:
         totals.update(group)
     volume = volume_info(path)
     if not os.path.samestat(identity, os.lstat(path)):
-        raise ValueError("검사 루트 변경")
+        raise ValueError("Scan root changed")
     return {"startUTC": started.isoformat(), "durationSeconds": round(time.monotonic()-clock, 3),
             "endUTC": datetime.now(timezone.utc).isoformat(), "scope": scope,
             "volume": volume, "rules": 1,
@@ -250,13 +250,13 @@ def scan(root: Path, *, skip_private: bool = False) -> dict[str, object]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="한 볼륨에서 파일 내용 없이 공간을 집계합니다.")
-    parser.add_argument("root", type=Path, help="검사할 실제 디렉터리의 경로")
+    parser = argparse.ArgumentParser(description="Measure storage on one volume without reading file contents.")
+    parser.add_argument("root", type=Path, help="path to the directory to inspect")
     args = parser.parse_args()
     try:
         result = scan(args.root)
     except (OSError, ValueError) as error:
-        parser.error(f"검사 경로를 확인하세요 ({type(error).__name__})")
+        parser.error(f"Check the scan path ({type(error).__name__})")
     print(json.dumps(result, sort_keys=True))
 
 

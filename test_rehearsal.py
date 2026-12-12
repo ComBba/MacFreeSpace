@@ -30,7 +30,7 @@ class FixtureRehearsal(unittest.TestCase):
     def observe(self) -> tuple[str, Candidate]:
         info = self.source.lstat()
         if self.source.is_symlink() or not self.source.is_file() or info.st_nlink != 1:
-            raise ValueError("시험 원본 변경")
+            raise ValueError("Test source changed")
         payload = (sorted(p.name for p in self.base.iterdir()),
                    self.keeper.stat().st_ino, self.keeper.read_bytes().hex(),
                    self.source.read_bytes().hex())

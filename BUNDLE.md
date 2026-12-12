@@ -1,8 +1,8 @@
-# 시험용 독립 아카이브
+# Self-contained archives for testing
 
-Python 3.14 표준 라이브러리만 사용한다. 현재 소유자의 0700 시험 디렉터리에서 명시한 일반 파일만 처리한다. 실사용 자료에 실행하지 않는다. 원본 삭제·교체 API가 없으며 회수량은 항상 0이다. 원본 논리 합계와 아카이브 각각 최대 1,000,000,000바이트, 최대 1,000파일이다.
+This module uses only the Python 3.14 standard library. It processes explicitly named regular files in a test directory owned by the current user with mode 0700. Do not run it on real user data. It has no API for deleting or replacing source files, and reclaimed space is always 0. Both the total logical source size and the archive are limited to 1,000,000,000 bytes, with at most 1,000 files.
 
-ZIP_ZSTANDARD, 압축 수준 3을 사용한다. 생성 전 아카이브 상한과 검증용 복원, 32MiB 여유의 합을 원본 논리량의 2배 + 32MiB로 잡고 1GB를 넘으면 중단한다. 별도로 가용 공간에는 원본 논리량의 3배 + 32MiB를 요구한다.
+It uses ZIP_ZSTANDARD at compression level 3. Before creation, it budgets twice the logical source size plus 32 MiB for the archive limit, verification restore and reserve. It stops if that budget exceeds 1 GB. It also requires available space of three times the logical source size plus 32 MiB.
 
 ```sh
 python3 -B bundle.py create --fixture-only /private/test/source /private/test/output.bundle a.txt nested/b.txt
@@ -10,10 +10,10 @@ python3 -B bundle.py verify /private/test/output.bundle
 python3 -B bundle.py restore /private/test/output.bundle /private/test/new-restored
 ```
 
-원본 루트와 출력 부모, 복원 부모는 현재 소유자의 0700 디렉터리여야 한다. 조상과 내부 경로에서 링크를 따라가지 않으며 기존 아카이브·복원 경로는 거부한다. create는 임시 ZIP을 닫은 뒤 별도 Python 프로세스로 verify와 격리 restore를 실행하고 통과한 파일만 최종 이름으로 확정한다. SHA256 내용 주소로 중복 데이터를 한 번 저장한다. JSON 명세 자체의 SHA256과 전체 내용·경로·크기를 검사한다. 이는 우발적 손상 탐지이며 공격자가 명세와 해시를 함께 다시 만드는 경우의 진위 인증은 아니다.
+The source root, output parent and restore parent must be directories owned by the current user with mode 0700. Links in ancestors and internal paths are not followed. Existing archive and restore destinations are rejected. After closing the temporary ZIP, `create` runs verification and an isolated restore in a separate Python process. Only an archive that passes these checks receives its final name. Duplicate content is stored once using SHA-256 content addresses. Verification checks the JSON manifest's own SHA-256, all content, paths and sizes. These checks detect accidental corruption. They do not authenticate an archive against an attacker who can rebuild both its manifest and hashes.
 
-파일 모드와 나노초 mtime, 확장 속성 이름·값은 복원 직후 실제 값으로 대조한다. 확장 속성을 base64로 명세에 저장하고 복원하며 macOS의 자동 com.apple.provenance도 포함한다. 개별 속성 64KiB, 파일별 속성 명세 100KB를 넘거나 보존·조회에 실패하면 차단한다. 비어 있지 않은 ACL은 보존 미지원으로 차단한다. macOS ACL은 ctypes로 시스템 API를 읽고 Linux ACL은 관련 확장 속성을 검사한다. 하드링크, 파일 플래그, 특수 권한, 다른 볼륨의 원본은 제외한다. 디렉터리는 경로 컨테이너이며 원본 디렉터리 메타데이터는 보존 대상이 아니다. 소유권·atime·birthtime은 복원 계약에 포함하지 않는다.
+Immediately after restoration, file modes, nanosecond modification times, and extended attribute names and values are compared with the actual restored files. Extended attributes are stored as base64 in the manifest and restored, including macOS's automatic `com.apple.provenance` attribute. An individual attribute over 64 KiB, a per-file attribute manifest over 100 KB, or a preservation or lookup failure blocks the operation. Nonempty ACLs are rejected because their preservation is unsupported. On macOS, ACLs are queried through system APIs using `ctypes`. On Linux, the relevant extended attributes are checked. Hard links, file flags, special permission bits and source files on another volume are excluded. Directories serve as path containers. Source directory metadata is not preserved. Ownership, access time and birth time are outside the restoration contract.
 
-추가 공간은 원본 논리량의 3배와 32MiB 여유를 보수적으로 검사한다. 실행 중 ENOSPC, 실패와 중단은 원본을 건드리지 않는다. create의 임시 산출물은 정리하며 restore 중단은 검토할 부분 복원 디렉터리를 남긴다. SIGKILL·전원 손실 뒤 임시 파일 자동 복구, 동일 계정의 악성 동시 변경, 클라우드 동기화 판별과 실제 자료 적격성 판정은 지원하지 않는다. 동일 볼륨 압축본은 독립 백업이 아니다.
+The available-space check conservatively requires three times the logical source size plus a 32 MiB reserve. ENOSPC, other failures and interruption leave the sources untouched. Temporary outputs from `create` are cleaned up. An interrupted `restore` leaves a partial restore directory for inspection. Automatic recovery of temporary files after SIGKILL or power loss, malicious concurrent changes by the same account, cloud synchronization detection, and eligibility decisions for real data are unsupported. An archive on the same volume is not an independent backup.
 
-보고값은 원본 논리 바이트, 아카이브 논리/실제 할당 바이트(st_blocks × 512), 시험 복원 파일의 할당 바이트다. 파일 시스템 전체의 실제 확보량이나 APFS 고유 블록 회수를 뜻하지 않는다. 시험은 합성 자료만 사용한다.
+Reported measurements are logical source bytes, logical and allocated archive bytes (`st_blocks × 512`), and allocated bytes of the test restore files. They do not measure free space reclaimed across the filesystem or APFS private blocks released. Tests use synthetic data only.

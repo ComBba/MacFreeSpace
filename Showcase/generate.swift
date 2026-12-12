@@ -28,7 +28,7 @@ func capture(_ name: String, category: String, dark: Bool = false) throws -> URL
     task.executableURL = executable
     task.currentDirectoryURL = repository
     task.arguments = [
-        "--fixture", repository.appendingPathComponent("Desktop/example.json").path,
+        "--english", "--fixture", repository.appendingPathComponent("Desktop/example.json").path,
         "--category", category, "--width", "1180", "--height", "780",
         "--render", output.path
     ] + (dark ? ["--dark"] : []) + (name == "tools" ? ["--tools"] : [])

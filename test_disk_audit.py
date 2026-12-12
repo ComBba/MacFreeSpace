@@ -147,5 +147,5 @@ class AuditTests(unittest.TestCase):
         self.make("two.md")
         with patch("archive_review.private_reader", return_value=lambda *_: 4096), \
                 patch("archive_review.zstd.decompress", side_effect=[b"hello", b"hello", b"err"]), \
-                self.assertRaisesRegex(ValueError, "경로별"):
+                self.assertRaisesRegex(ValueError, "individual path"):
             review(self.root, verify_paths=True)

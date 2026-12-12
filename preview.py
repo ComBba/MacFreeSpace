@@ -22,7 +22,7 @@ class Candidate:
     def benefit(self) -> int:
         if self.action not in {"cache", "archive"} or any(type(n) is not int or n < 0
                 for n in (self.device, self.inode, self.modified_ns, self.private)):
-            raise ValueError("지원하지 않는 후보")
+            raise ValueError("Unsupported candidate")
         facts = self.facts
         if (facts.get("evidenceComplete") is not True
                 or facts.get("privateSizeSupported") is not True
@@ -52,13 +52,13 @@ class Candidate:
 
 def project(free: int, items: list[Candidate], selected: tuple[str, ...] = ()) -> dict[str, int]:
     if type(free) is not int or free < 0 or len({item.device for item in items}) > 1:
-        raise ValueError("같은 볼륨과 유효한 기준점 필요")
+        raise ValueError("A matching volume and valid baseline are required")
     eligible: dict[str, int] = {}
     seen: set[str] = set()
     ids: dict[str, list[str]] = {"cache": [], "archive": []}
     for item in items:
         if item.identity in seen:
-            raise ValueError("원본 중복")
+            raise ValueError("Duplicate source")
         seen.add(item.identity)
         benefit = item.benefit()
         if benefit:
@@ -69,7 +69,7 @@ def project(free: int, items: list[Candidate], selected: tuple[str, ...] = ()) -
             eligible[item.identity] = benefit
             ids[item.action].append(item.identity)
     if len(set(selected)) != len(selected) or not set(selected) <= eligible.keys():
-        raise ValueError("선택할 수 없는 항목")
+        raise ValueError("Item cannot be selected")
     result = evaluate("projection", {
         "free": free, "removeIds": ids["cache"], "archiveIds": ids["archive"],
         "removeNet": sum(eligible[i] for i in ids["cache"]),
@@ -78,7 +78,7 @@ def project(free: int, items: list[Candidate], selected: tuple[str, ...] = ()) -
     })
     target, chosen = result.get("projectedFree"), result.get("selectedFree")
     if type(target) is not int or type(chosen) is not int:
-        raise ValueError("예상량 검증 실패")
+        raise ValueError("Could not verify the estimate")
     return {"eligibleCount": len(eligible), "projectedFree": target,
             "selectedFree": chosen, "selectedCount": len(selected)}
 
@@ -86,7 +86,7 @@ def project(free: int, items: list[Candidate], selected: tuple[str, ...] = ()) -
 def fingerprint(scope: str, free: int, items: list[Candidate], selected: tuple[str, ...],
                 expires: int) -> str:
     if not scope or not selected or type(expires) is not int:
-        raise ValueError("범위·선택·만료 확인 필요")
+        raise ValueError("Check the scope, selection and expiration")
     result = project(free, items, selected)
     body = [1, scope, free, [asdict(i) for i in items], selected, expires, result]
     return hashlib.sha256(json.dumps(body, sort_keys=True, allow_nan=False).encode()).hexdigest()
@@ -96,6 +96,6 @@ def rehearse(expected: str, scope: str, free: int, items: list[Candidate], selec
              expires: int, now: int, consumed: set[str]) -> dict[str, object]:
     if (type(now) is not int or now >= expires or expected in consumed
             or expected != fingerprint(scope, free, items, selected, expires)):
-        raise ValueError("만료·재사용 또는 상태 변경")
+        raise ValueError("Approval expired, was reused or no longer matches the current state")
     consumed.add(expected)
     return {"simulation": True, "changed": 0, "planned": len(selected)}

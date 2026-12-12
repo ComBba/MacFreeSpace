@@ -1,58 +1,58 @@
-# 측정과 보호 설계
+# Measurement and protection design
 
-이 문서는 제품이 갖춰야 할 동작과 시험 기준을 정의한다. 현재 미리보기에서 실제로 변경할 수 있는 파일 범위는 [정리 도구 안내](Desktop/README.md#정리-도구)와 [구현 현황](DEVELOPMENT.md)을 따른다.
+This document defines the behavior and test criteria the product must meet. For the files that the current preview can actually change, see the [cleanup tools guide](Desktop/README.md#cleanup-tools) and [implementation status](DEVELOPMENT.md).
 
-## 1. 탐색과 집계
+## 1. Discovery and accounting
 
-- 스냅숏마다 조사 시각, 볼륨 식별자, 선택한 루트, 접근 성공·실패·제외 횟수, 외부 도구 조회 시각과 완전성을 남긴다. 빠른 검사는 파일 이름과 메타데이터만 본다. 숨겨진 인증 폴더와 개인 DB는 내려가지 않는다. 다른 마운트·네트워크·심볼릭 링크를 따라가지 않는다.
-- 점유량은 논리 크기, 할당 크기, 확인된 파일별 고유 공간을 구분한다. 원본은 바이트로 보관하고 화면은 GB를 기본값으로 제공한다. 희소 이미지, APFS 클론, 압축, 스냅숏에서는 회수 오차가 생길 수 있다. [Apple 파일 속성](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/man/man2/getattrlist.2)의 반환 마스크와 길이를 검사하고 지원되지 않은 고유 공간은 미상으로 둔다.
-- 동일한 볼륨과 파일 ID는 한 번만 센다. 선택 외부에 하드링크가 남으면 그 파일의 회수 예상은 0이다. 부모와 자식의 중복 합산을 막는다. 공유 블록의 최종 반환이 입증되지 않으면 합계에서 제외한다. 파일별 고유 공간도 최종 반환의 보장값으로 표시하지 않는다.
-- 조사 시각과 기준 볼륨을 고정한다. 작업 전후와 안정화 시점의 가용 바이트를 기록하며, 동시 쓰기로 인한 음수도 표시한다. 기준점이 없는 최근 생성량을 순증가로 취급하지 않는다.
-- 접근 거부·사라진 경로·조사 제외·분류 불가를 분리한다. 볼륨 사용량과 식별된 파일 합계 차이를 정리 후보로 채우지 않는다. 원본 복제, 권한 변경, 서비스 기동이나 중단, 캐시 재생성을 검사 과정에 넣지 않는다.
+- For each snapshot, record the inspection time, volume identifier, selected root, successful, failed, and excluded access counts, and the times and completeness of external-tool queries. A quick inspection reads file names and metadata only. Do not descend into hidden authentication folders or personal databases. Do not follow other mounts, network paths, or symbolic links.
+- Distinguish logical size, allocated size, and verified private storage for individual files. Store raw values in bytes and default to GB in the interface. Sparse images, APFS clones, compression, and snapshots can cause reclamation estimates to differ from actual results. Validate the returned masks and lengths from [Apple file attributes](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/man/man2/getattrlist.2). Leave unsupported private-storage values unknown.
+- Count the same volume and file ID once. If a hard link remains outside the selection, estimated reclamation for that file is zero. Prevent overlapping parent and child totals. Exclude shared blocks unless their final release is established. Even a file's private-storage measurement is not a guarantee of its final reclaimed space.
+- Fix the inspection time and reference volume. Record available bytes before, after, and once the result has stabilized. Show negative changes caused by concurrent writes as well. Do not treat recently created bytes as net growth without a baseline.
+- Distinguish access denial, disappeared paths, inspection exclusions, and unclassified space. Do not treat the difference between volume usage and identified files as cleanup candidates. Inspection must not duplicate originals, change permissions, start or stop services, or regenerate caches.
 
-### 프로젝트가 산정하는 최종 여유 공간
+### Project-calculated final free space
 
-입력은 사용자의 희망 용량이 아니라 조사한 자료의 필요성과 보존 조건이다. 매번 같은 볼륨에서 서로 겹치지 않는 후보를 고르고 한 원본에는 한 처리 방법만 배정한다.
+Use the need for the inspected material and its preservation requirements as inputs. Users do not set a desired capacity. Select non-overlapping candidates on the same volume each time, assigning one treatment to each original.
 
-- F는 검사 기준 시점의 가용 바이트다. D는 더 이상 필요하지 않고 실제 반환 근거가 있는 제거 권장 항목의 고유 바이트에서 남는 비용을 뺀 합이다.
-- 압축 묶음마다 A = 원본 중 반환 가능한 고유 바이트 − 압축본 예상 할당량 − 색인·검증 기록 등 남는 추가 비용으로 계산한다. 임시 공간은 실행 가능성 검사에 별도로 쓴다. 실제로 남는 임시 파일은 비용에 넣는다.
-- **프로젝트 최종 여유 목표 = F + D + 양수인 적격 A의 합**이다. 이미 압축본이 생성되어 F에서 비용이 차감된 뒤에는 남은 변동분만 적용한다. 권장안 변경 이력을 남기며, 승인 후에는 새 대상이 자동 추가되지 않는다.
-- 각 항목의 적격성은 아래 보호·의존성 검사와 안전한 실행 경로가 확인되는 경우에 한한다. 추정치에 불확실성이 있으면 범위를 표시한다. 추가 확인이 필요한 시뮬레이션은 조건부 전망으로 분리한다. 조회 불가·권한 거부·지원되지 않는 수치와 선택에 따라 달라지는 개인 파일은 권장 합계에서 제외한다.
-- 선택안은 같은 식을 선택 범위에만 적용한다. 원본이 유지되면 압축본 비용만큼 여유가 줄어들고, 휴지통 이동만 하면 반환분은 0이다. 동일한 항목을 제거와 압축에 동시에 배정하지 않는다. 적격 후보가 없으면 F를 유지하고 미확인 범위를 밝힌다. 예상 잔량 도달이나 미달은 추가 삭제·조기 종료 조건이 아니다.
+- F is available bytes at the inspection baseline. D is the sum of private bytes in recommended removal candidates that are no longer needed and have evidence of actual release, minus any remaining costs.
+- For each archive group, calculate A = releasable private bytes in the originals minus the archive's estimated allocation minus remaining additional costs such as indexes and verification records. Check temporary space separately when assessing feasibility. Count temporary files that will remain as costs.
+- **The project's final free-space target is F + D + the sum of positive eligible A values.** Once an archive has been created and its cost is already reflected in F, apply only the remaining change. Keep a history of recommendation changes. Do not add new targets automatically after approval.
+- An item qualifies only when the protection and dependency checks below, and a safe execution path, have been verified. Show ranges for uncertain estimates. Separate simulations requiring further verification as conditional projections. Exclude inaccessible items, permission denials, unsupported measurements, and personal files whose outcome depends on user choice from the recommended total.
+- Apply the same formula to the selected scope for a selection preview. Keeping originals reduces free space by the archive cost. A Trash move alone reclaims zero bytes. Do not assign both removal and compression to the same item. If no candidates qualify, retain F and identify unverified coverage. Reaching or missing the projected free space does not justify additional deletion or early termination.
 
-## 2. 의존성 확인
+## 2. Dependency checks
 
-판정 순서는 보호 규칙 → 관측의 완전성 → 복구 가능성 → 사용자 영향 → 예상 효과다. 필수 근거가 없거나 상충하면 실행을 차단한다. 오래된 날짜, 단순 폴더명, 열린 파일 부재만으로는 통과시키지 않는다.
+Evaluate protection rules, observation completeness, recoverability, user impact, and expected benefit in that order. Missing or conflicting required evidence blocks execution. Age, a folder name, or the absence of open files alone cannot qualify an item.
 
-| 범주 | 확인할 근거와 차단 조건 |
+| Category | Evidence to check and blocking conditions |
 |---|---|
-| CI·빌드 | 러너의 작업·업데이트·예약·공유 도구 사용 여부, 열린 파일·실행 경로, 고정 경로 래퍼, 잠금 파일·패키지 관리자 버전, 오프라인 재생성 여부를 대조한다. 대기 중인 러너도 작업 시작과의 경합을 차단하지 못하면 진단만 한다. 릴리스·서명물·검증 증거는 빌드 출력과 분리한다. |
-| Git | [worktree 목록](https://git-scm.com/docs/git-worktree)과 실제 디렉터리를 조인한다. 잠금, 미전송 커밋, 분리된 HEAD, 병합 근거 부족, 미추적·무시 파일의 고유 자료, 서브모듈, 다른 작업자 사용을 검사한다. 사라진 등록은 0B다. 브랜치 및 소스의 자동 삭제·강제 정리·메인 복사를 금한다. |
-| Orca·AI | 작업공간 ID와 경로, 터미널, 작업·대기 중 에이전트, 예약 실행, 잠든 세션, 복구 참조를 교차 확인한다. 조회 불가·잘린 결과는 미확인이다. 대화 파일이 압축 해제 후 같아도 기존 앱의 열기·검색·재개가 검증될 때까지 보호한다. 첫 배포에서는 세션 삭제를 제공하지 않는다. |
-| Docker·가상 기기 | [Buildx 용량 보고](https://docs.docker.com/reference/cli/docker/buildx/du/)의 builder·endpoint·ID·사용·공유 여부와 실제 선택 집합을 대조한다. 불일치 시 거부한다. 전역 prune, 가상 디스크 직접 삭제를 금한다. 볼륨·이미지·컨테이너·사용자 디스크와 부팅 캐시를 분리한다. |
-| 다운로드 | 사용자가 고른 로컬 일반 파일만 크기 → 전체 해시 → 바이트 대조 순으로 검사한다. 원본 한 개 이상을 지정하고 이동 직전에 원본도 재검증한다. 패키지·별칭·링크·동기화·부분 다운로드·마운트된 이미지와 의미 있는 메타데이터 차이는 보류한다. 유사본은 자동 선택하지 않는다. |
-| 운영·복구 | LaunchAgent, 실행 래퍼, 배포·롤백 설정, 예약 작업, 복원 스크립트와 보존 정책을 대조한다. 의존 경로와 조상 디렉터리를 함께 보호한다. 추측에 의한 보존 세대 축소를 금한다. |
+| CI and builds | Compare runner jobs, updates, schedules, shared-tool use, open files, execution paths, fixed-path wrappers, lockfiles, package-manager versions, and offline regeneration. An idle runner remains inspection-only if a race with a new job cannot be prevented. Separate releases, signed artifacts, and verification evidence from build outputs. |
+| Git | Join the [worktree list](https://git-scm.com/docs/git-worktree) with actual directories. Check locks, unpushed commits, detached HEADs, insufficient merge evidence, unique material in untracked or ignored files, submodules, and other workers' use. A stale registration with no directory occupies 0 B. Do not automatically delete branches or source, force cleanup, or copy main into the workspace. |
+| Orca and AI | Cross-check workspace IDs and paths, terminals, working and waiting agents, scheduled runs, dormant sessions, and recovery references. Unavailable or truncated queries leave usage unverified. Even if conversation files are identical after decompression, protect them until the existing app's open, search, and resume paths have been verified. The first release does not offer session deletion. |
+| Docker and virtual devices | Compare the builder, endpoint, ID, usage, and sharing fields in [Buildx disk-usage output](https://docs.docker.com/reference/cli/docker/buildx/du/) with the actual selection. Reject mismatches. Do not run global prune operations or delete virtual disks directly. Distinguish volumes, images, containers, user disks, and boot caches. |
+| Downloads | Inspect only user-selected local regular files, comparing size, full hash, then bytes. Designate at least one original to retain and revalidate it immediately before moving a copy. Hold packages, aliases, links, synchronized files, partial downloads, mounted images, and files with meaningful metadata differences. Do not automatically select similar files. |
+| Operations and recovery | Compare LaunchAgents, execution wrappers, deployment and rollback configuration, scheduled jobs, restore scripts, and retention policies. Protect dependency paths and their ancestor directories. Do not reduce retained generations based on assumptions. |
 
-### 압축 보관의 판단과 복원
+### Archive eligibility and restoration
 
-1. 다시 볼 가치가 있는 종료된 작업의 기록을 선별한다. 접근 빈도, 소유자, 기존 경로를 찾는 도구, 원본 형태의 보존 의무, 향후 복원 비용을 확인한다. 파일 나이만으로 권장하지 않는다. 보호 자료와 바로 쓰는 파일은 제외한다. 이미 압축된 배포물·사진·영상과 재생성 전용 캐시는 기본적으로 제외한다.
-2. 선택한 로컬 일반 파일에 한해 메모리에서 표본 압축을 수행한다. 표본 결과는 탐색용이다. 전체 대상 스트리밍 압축으로 비용을 재고, 압축본 크기를 할당 단위로 올림한 뒤 부가 비용을 반영한다. 혜택이 불명확하거나 유지·복원 비용에 비해 작으면 유지한다.
-3. 원본을 유지한 채 필요한 최대 추가 공간을 계산한다. 임시 아카이브, 검증용 추출, 색인과 시스템 여유분의 동시 최대치를 확보하지 못하면 중단한다. 현재 부족한 공간을 원본 선삭제로 확보하지 않는다. 작업 전용 폴더는 로컬 소유자만 접근할 수 있게 하고 민감 원문과 파일명은 외부로 보내지 않는다.
-4. 첫 버전은 같은 볼륨의 일반 파일만 지원한다. 링크, 특수 파일, 동기화 경로는 제외한다. 상대경로·형식·버전·크기·해시·권한·시각·확장 속성·ACL·복원 위치를 기록한다. 보존할 수 없는 속성이 있으면 거부한다. 절대 경로, 상위 탈출, 링크, 중복 경로, 예상 범위를 넘는 추출은 거부한다.
-5. 임시 압축본을 닫고 다시 열어 전체 파일 목록과 SHA-256을 비교한다. 격리 위치에서 복원해 필수 메타데이터와 기능까지 확인한 뒤 최종 아카이브를 확정한다. 원본 교체는 별도 선택과 직전 재검증이 필요하다. 원본 유지·휴지통 보관 중에는 그만큼의 회수를 기록하지 않는다. 원본 교체는 허용된 비개인 기록에만 제공한다.
-6. 공간 부족, 검증 실패, 원본 변경, 중단 시 원본을 보존한다. 재시작 시 양쪽 상태를 확인하고 자동으로 원본을 제거하지 않는다. 아카이브 목록에서 파일 단위와 전체 복원을 제공하고 기존 파일은 덮어쓰지 않는다. 같은 장치의 압축본은 독립 백업을 대체하지 않는다.
+1. Select records from completed jobs that remain worth revisiting. Check access frequency, owner, tools that expect the original path, retention obligations requiring the original form, and future restoration cost. Do not recommend archiving based only on age. Exclude protected material and files in immediate use. Exclude already compressed releases, photos, video, and caches used only for regeneration by default.
+2. Sample compression in memory only for selected local regular files. Samples are exploratory. Measure costs by streaming the complete selection through compression, rounding the archive size up to allocation units, then adding overhead. Keep the originals when the benefit is uncertain or small relative to retention and restoration costs.
+3. Calculate the maximum additional space needed while retaining the originals. Stop unless there is enough room for the simultaneous peak of the temporary archive, verification extraction, indexes, and system reserve. Do not delete originals first to make space. Restrict working folders to their local owner. Never send sensitive source contents or names externally.
+4. The first version supports regular files on the same volume only. Exclude links, special files, and synchronized paths. Record relative paths, format, version, size, hash, permissions, timestamps, extended attributes, ACLs, and restoration location. Reject attributes that cannot be preserved. Reject absolute paths, parent traversal, links, duplicate paths, and extraction beyond expected bounds.
+5. Close and reopen the temporary archive. Compare its complete file list and SHA-256 values. Restore into an isolated location and verify required metadata and functionality before finalizing the archive. Replacing originals requires a separate selection and immediate revalidation. Do not record original-file reclamation while originals remain in place or in Trash. Offer replacement only for eligible non-personal records.
+6. Preserve originals if space runs out, verification fails, originals change, or the operation is interrupted. On restart, inspect both sides and do not remove originals automatically. Offer per-file and full restoration from the archive list. Do not overwrite existing files. An archive on the same device does not replace an independent backup.
 
-## 3. 선택과 실행 계약
+## 3. Selection and execution contract
 
-1. 앱과 CLI는 같은 스냅숏과 판정 결과를 사용한다. CLI는 조회·계획까지만 지원한다. 자동화·외부 에이전트는 실행 승인을 만들 수 없다.
-2. UI가 승인하는 내역에는 정책 버전, 스냅숏 시각, 대상과 보존본, 정확한 경로·작업 종류, 볼륨·파일 ID·크기·변경 시각, 디렉터리 자식 목록 요약, 필요한 외부 ID, 예상 영향, 만료 시각을 포함한다. 사용자 확인과 이 목록의 다이제스트를 묶어 일회성으로 소비한다. 해시 자체는 승인이 아니다.
-3. 실행 직전 같은 근거를 새로 수집한다. 경로 교체, 새 파일, 버전·상태 변화, 만료, 중첩, 선택 밖 대상이 나타나면 해당 묶음을 거부한다. 디렉터리 핸들 기준으로 링크를 따라가지 않고 검사한다. 검사와 실행 사이 동일성을 보장할 수 없는 작업은 미지원으로 둔다. 재귀 삭제로 새 파일을 쓸어 담지 않는다.
-4. 개인 파일은 같은 볼륨의 휴지통 이동만 제공한다. 전체 휴지통 비우기를 호출하지 않는다. 원래 위치가 점유되면 덮어쓰지 않는다. 재생성 자료의 영구 제거는 복원 불가와 재생성 방법을 명시하고 별도로 확인한다. 재설치와 원본 복원을 구별한다.
-5. 항목별 시작·결과를 로컬에 기록한다. 기록 공간 부족이나 보호 검사 실패 시 시작하지 않는다. 중단 시 새 작업을 시작하지 않고 진행 중 항목을 재대조한다. 재시작 시 미완료 항목은 확인 전까지 다시 실행하지 않는다. 소유권·권한을 바꾸거나 관리자 권한으로 재시도하지 않는다.
-6. 결과에는 압축·이동·제거·보류·실패 건수, 전후 바이트, 오차 요인, 프로젝트 예상 최종 여유와 실측 차이, 복원 가능 조건을 제시한다. 원본명·경로·세션·명령 인수는 외부 보고서에서 기본 제거한다. 민감한 근거는 로컬에만 보관하고 필요한 최소 항목만 읽는다.
+1. The app and CLI use the same snapshot and decisions. The CLI supports inspection and planning only. Automation and external agents cannot create execution approval.
+2. The UI-approved manifest includes the policy version, snapshot time, targets and keepers, exact paths and action types, volume and file IDs, sizes, modification times, a summary of directory children, required external IDs, expected impact, and expiration. Bind user confirmation to the manifest digest and consume it once. A hash alone is not approval.
+3. Collect the same evidence again immediately before execution. Reject the affected group if a path has been replaced, new files appear, versions or states change, approval expires, targets overlap, or an item falls outside the selection. Inspect relative to directory handles without following links. Leave operations unsupported when identity cannot be guaranteed between inspection and execution. Recursive removal must not sweep up newly created files.
+4. Personal files can only move to Trash on the same volume. Do not invoke Empty Trash. Do not overwrite an occupied original location. For permanent removal of reproducible material, explicitly explain that restoration is unavailable and how to regenerate it, then obtain separate confirmation. Distinguish reinstallation from restoration of originals.
+5. Record each item's start and result locally. Do not start if there is insufficient room for the record or a protection check fails. On interruption, start no new work and recheck the current item. After restarting, do not rerun unfinished items before verification. Do not change ownership or permissions, or retry with administrator privileges.
+6. Results show counts of archived, moved, removed, held, and failed items, before and after bytes, error factors, the difference between the project's projected final free space and the measurement, and conditions for recovery. Remove original names, paths, sessions, and command arguments from external reports by default. Keep sensitive evidence local and read only the minimum necessary data.
 
-## 4. 시험 순서
+## 4. Test sequence
 
-[합성 판정 사례](acceptance.json)의 입력과 기대 결과를 단위 시험으로 옮긴다. 모든 사례는 별도의 선택 전제 없이 시작한다. select는 선택 가능, inspect는 조회 전용, protect는 보호, reject는 승인 무효, receipt는 이미 발생한 결과의 기록이다. 선택 가능도 실행 권한을 뜻하지 않는다.
+Turn the inputs and expected outcomes in the [synthetic decision cases](acceptance.json) into unit tests. Each case starts with no implicit prior selection. Select means eligible for selection, inspect means inspection-only, protect means protected, reject means approval is invalid, and receipt means a record of an action that has already occurred. Selection eligibility does not grant execution authority.
 
-격리된 시험 볼륨에서는 링크 교체·승인 후 디렉터리 추가·동시 빌드 시작·중간 종료·권한 거부를 실제로 재현한다. 파일 내용·모드·확장 속성과 보호 트리 전후 목록을 대조한다. 같은 장치에서 시험용 파일의 휴지통 이동과 복원, 재생성 자료의 선택 제거, 아카이브 손상 시 원본 보존과 선택 취소까지 앱으로 검증한다. 운영 Mac에서는 진단과 격리 자료 시험을 먼저 수행한다. 합성 결과와 실사용자 자료 처리 결과를 구분한다.
+On an isolated test volume, reproduce link replacement, directory additions after approval, a concurrent build start, interruption, and permission denial. Compare file contents, modes, extended attributes, and before-and-after inventories of protected trees. On the same device, use the app to verify moving test files to Trash and restoring them, selective removal of reproducible material, preservation of originals when archives are damaged, and cancellation of selections. Start with diagnostics and isolated-material tests on the operational Mac. Distinguish synthetic results from results for real user data.

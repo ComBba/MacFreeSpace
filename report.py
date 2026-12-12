@@ -51,7 +51,7 @@ def summarize(raw: dict[str, object]) -> dict[str, object]:
               cast(dict[str, dict[str, int]], raw["groups"]).items()]
     for key in ("files", "private", "allocated", "logical"):
         if sum(cast(int, group.get(key)) for group in groups) != stats[key]:
-            raise ValueError("범주 합계 불일치")
+            raise ValueError("Category totals do not match")
     volume = cast(dict[str, int], raw["volume"])
     skipped = cast(dict[str, int], raw["skipped"])
     incomplete = any(v and k not in ("duplicateLink", "linkOrSpecial")
@@ -85,24 +85,24 @@ def compare(current: dict[str, object], earlier: dict[str, object]) -> dict[str,
     for key in ("schema", "rules", "scope"):
         if (not current.get(key) or type(current[key]) is not type(earlier.get(key))
                 or current[key] != earlier.get(key)):
-            raise ValueError("검사 범위 또는 규칙 불일치")
+            raise ValueError("Scan scope or rules differ")
     if (any(type(earlier[k]) is not int or cast(int, earlier[k]) < 0
             for k in ("free", "unknownFiles", "private")) or type(earlier["partial"]) is not bool):
-        raise ValueError("과거 측정값 오류")
+        raise ValueError("Invalid previous measurement")
     start = datetime.fromisoformat(str(earlier["endUTC"]))
     end = datetime.fromisoformat(str(current["endUTC"]))
     if start.tzinfo is None or end.tzinfo is None or end <= start:
-        raise ValueError("잘못된 관측 시각")
+        raise ValueError("Invalid observation time")
 
     def sizes(snapshot: dict[str, object]) -> dict[str, int]:
         rows = cast(list[Group], snapshot["groups"])
         if (not isinstance(rows, list) or any(not isinstance(r, dict)
                 or type(r["private"]) is not int or r["private"] < 0
                 or not isinstance(r["id"], str) for r in rows)):
-            raise ValueError("집계 형식 오류")
+            raise ValueError("Invalid aggregate format")
         result = {r["id"]: r["private"] for r in rows}
         if len(result) != len(rows) or sum(result.values()) != snapshot["private"]:
-            raise ValueError("과거 관측 합계 불일치")
+            raise ValueError("Previous observation totals do not match")
         return result
 
     old, new = sizes(earlier), sizes(current)
@@ -120,31 +120,31 @@ def previous(path: Path) -> dict[str, object]:
         info = os.fstat(fd)
         if (not stat.S_ISREG(info.st_mode) or info.st_size > 2_000_000
                 or getattr(info, "st_flags", 0) & DATALESS):
-            raise ValueError("비교 파일 확인 필요")
+            raise ValueError("Check the comparison file")
         result = json.loads(stream.read(2_000_001))
     if not isinstance(result, dict):
-        raise TypeError("집계 형식 오류")
+        raise TypeError("Invalid aggregate format")
     return result
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="읽기 전용 용량 분석과 동일 범위의 변화 추적")
+    parser = argparse.ArgumentParser(description="Inspect storage without changing files and track changes within the same scope.")
     parser.add_argument("root", type=Path)
-    parser.add_argument("--compare", type=Path, help="이전 report.py JSON")
-    parser.add_argument("--developer", action="store_true", help="개발 도구 상태 조회")
-    parser.add_argument("--skip-private", action="store_true", help="Data 볼륨의 개인 폴더와 앱 보관함 제외")
-    parser.add_argument("--duplicates", action="store_true", help="선택 폴더 바로 아래 로컬 일반 파일 내용 대조")
-    parser.add_argument("--archive", choices=["logs", "documents"], help="오래된 자료의 원문 압축 모의 검증")
+    parser.add_argument("--compare", type=Path, help="previous JSON report from report.py")
+    parser.add_argument("--developer", action="store_true", help="inspect developer tools")
+    parser.add_argument("--skip-private", action="store_true", help="exclude personal folders and app libraries on the Data volume")
+    parser.add_argument("--duplicates", action="store_true", help="compare local regular files directly inside the selected folder")
+    parser.add_argument("--archive", choices=["logs", "documents"], help="test compression on older files in memory")
     args = parser.parse_args()
     try:
         if args.archive and args.duplicates:
-            parser.error("중복 비교와 압축 분석은 개별로 실행하세요.")
+            parser.error("Run duplicate comparison and archive analysis separately.")
         if args.archive or args.duplicates:
             from disk_audit import local_root
             local_root(args.root, contents=True)
         if args.skip_private and (args.root != Path("/System/Volumes/Data")
                                   or args.duplicates or args.archive or args.developer):
-            parser.error("개인 폴더 제외는 Data 볼륨의 메타데이터 검사 전용입니다.")
+            parser.error("Excluding personal folders requires a metadata scan of the Data volume.")
         report = summarize(scan(args.root, skip_private=args.skip_private))
         if args.compare:
             report["change"] = compare(report, previous(args.compare))
@@ -163,7 +163,7 @@ def main() -> None:
             report["conditionalBytes"] = max(0, net)
         print(json.dumps(report, sort_keys=True))
     except (OSError, ValueError, TypeError, KeyError, OverflowError, ImportError) as error:
-        parser.error(f"보고서 작성 중단 ({type(error).__name__})")
+        parser.error(f"Report generation stopped ({type(error).__name__})")
     except KeyboardInterrupt:
         sys.exit(130)
 

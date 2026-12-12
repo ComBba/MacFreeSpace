@@ -25,7 +25,9 @@ import Foundation
         check(list.chosen("backups", filter: .all)?.id == "backups")
         check(ReviewList([], pending: []).chosen("media", filter: .all) == nil)
         let model = Inspector()
-        check(model.imported && model.developer && !model.korean)
+        check(model.imported && model.developer)
+        check(model.korean == CommandLine.arguments.contains("--korean"))
+        check(model.t("한글", "English") == (CommandLine.arguments.contains("--korean") ? "한글" : "English"))
         check(model.report != nil)
         let token = model.generation
         model.developer.toggle()

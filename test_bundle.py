@@ -78,7 +78,7 @@ class BundleTests(unittest.TestCase):
                     os.close(original)
             finally:
                 os.close(fd)
-        print('합성 실측', json.dumps(report, sort_keys=True))
+        print('Synthetic measurements', json.dumps(report, sort_keys=True))
         self.intact()
 
     def test_collision_does_not_overwrite(self) -> None:

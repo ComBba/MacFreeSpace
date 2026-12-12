@@ -207,7 +207,7 @@ def inspect_environment(root: Path) -> dict[str, object]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="읽기 전용 개발 도구 근거 집계")
+    parser = argparse.ArgumentParser(description="Inspect developer tools without changing files.")
     parser.add_argument("root", type=Path)
     args = parser.parse_args()
     print(json.dumps(inspect_environment(args.root), ensure_ascii=False, indent=2))

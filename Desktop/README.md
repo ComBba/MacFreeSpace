@@ -1,51 +1,55 @@
-# Disk Space · macOS 진단 대시보드
+# Disk Space for macOS
 
-## 시작하기
+## Getting started
+
+Run these commands from the repository root.
 
 ```sh
 sh Desktop/build.sh
 sh Desktop/test.sh
 ```
 
-빌드가 출력한 경로의 앱을 Finder에서 연다. SwiftUI와 AppKit으로 작성했고, 컴파일한 Mac의 CPU 아키텍처를 사용한다. 빌드 대상은 macOS 14 이상이며 실제 검증한 운영체제는 macOS 27.0.1이다. 로컬 실행용 임시 서명만 적용한다. Developer ID 서명과 공증은 하지 않았다. 진단에는 `/Library/Frameworks/Python.framework/Versions/3.14/bin/python3`가 필요하다.
+Open the app at the path printed by the build script in Finder. The app uses SwiftUI and AppKit and is built for the CPU architecture of the Mac compiling it. The target is macOS 14 or later. The operating system used for actual validation was macOS 27.0.1. The build has only a local ad hoc signature. It has not been Developer ID signed or notarized. Inspection requires `/Library/Frameworks/Python.framework/Versions/3.14/bin/python3`.
 
-- **내장 디스크 분석**은 Data 볼륨의 메타데이터를 조사한다. 현재 계정의 음악·사진·동영상·문서·데스크탑·다운로드·휴지통 및 일부 앱 보관함을 건너뛴다. ‘부분 조사’에서 제외 수를 확인한다. 권한이 필요한 나머지 경로에서 macOS가 접근 여부를 물을 수 있다. 취소 시 새 결과를 확정하지 않는다.
-- **다운로드 중복 대조**는 다운로드 폴더 바로 아래의 대상 파일을 읽어 내용이 같은 묶음을 찾는다. 각 묶음에서 한 개를 제외한 논리 크기만 집계한다.
-- **폴더 직접 선택**은 메타데이터 분석, 중복 대조, 수정 후 90일 이상 지난 로그 또는 30일 이상 지난 소스·문서의 압축 분석을 지원한다. 내용 분석은 동기화되지 않는 로컬 폴더에서 사용한다. 압축본을 만들거나 원본을 변경하지 않는다.
-- **지난 검사 결과 열기**는 `report.py`에서 내보낸 JSON을 불러온다. 과거 수치에는 검사 시각을 표시한다. **예시로 둘러보기**는 앱에 포함한 합성 보고서를 열며 실측과 구분한다.
+Preview 2 starts in English. Open the settings control in the top toolbar and select Korean under **Language**, or launch the executable with `--korean`, to use Korean. `--english` selects English explicitly. Preview 1 starts in Korean.
 
-## 읽는 방법
+- **Inspect internal disk** reads metadata on the Data volume. It skips the current account's Music, Photos, Movies, Documents, Desktop, Downloads, Trash and some app libraries. Check **Partial scan** for exclusions. macOS may ask for access to other protected paths. Cancelling a scan does not finalize a new result.
+- **Compare downloads** reads supported files directly inside Downloads and finds groups with identical content. Its aggregate logical size includes all but one copy in each group.
+- **Choose a folder** supports metadata inspection, duplicate comparison, and compression analysis of logs last modified at least 90 days ago or source files and documents last modified at least 30 days ago. Use content analysis on local folders that are not synchronized. It creates no archive and leaves originals unchanged.
+- **Open a previous report** loads JSON exported by `report.py`. Historical measurements display the inspection time. **Explore a sample** opens the bundled synthetic report, labeled separately from real measurements.
 
-상단의 여유 공간과 원형 사용률은 디스크 전체 기준이다. 목록의 고유 공간은 검사 대상 안에서 확인한 합계이며 막대 길이는 가장 큰 범주에 대한 상대적 크기다. 회수 예상량을 뜻하지 않는다.
+## Reading the results
 
-목록에서 범주를 누르면 추정 용도, 정리할 때 생길 수 있는 영향, 확인할 사항을 함께 볼 수 있다. 사용 이력은 폴더 이름으로 판정하지 않는다. 보호 항목은 따로 거를 수 있다. ‘나중에 검토’로 표시한 범주는 ‘저장한 항목’ 필터에서 확인한다. 이 표시는 현재 보고서가 열린 동안만 유지하며 정리 승인으로 쓰지 않는다.
+Free space and the circular utilization display at the top refer to the entire disk. Private storage in the list is the verified total within the inspection scope. Each bar is scaled relative to the largest category. It does not represent estimated reclaimable space.
 
-상단 설정에서 언어와 개발자 정보를 바꾼다. 개발자 정보는 표시용이며 개발 도구 조사는 별도의 검사 옵션이다. ⌘O는 폴더 선택, Return은 선택한 폴더 검사, Escape는 검사 취소다. 최소 창 크기는 940×600이다. 시스템 테마를 따른다.
+Selecting a category displays its inferred purpose, possible cleanup effects and checks to make first. A folder name does not establish usage history. Protected items can be filtered separately. Categories marked **Save for review** appear under **Saved**. These marks last only while the current report is open and do not authorize cleanup.
 
-## 재현 및 검증
+The top settings control changes the language and developer details. Developer details affect display only. Developer tool inspection is a separate inspection option. Command-O selects a folder, Return inspects the selected folder, and Escape cancels inspection. The minimum window size is 940 × 600. Appearance follows the system theme.
 
-`test.sh`는 전체 모듈 형식 검사, 보고서 계약·위험 설명·목록 상태 시험과 새 임시 폴더의 앱 빌드를 수행한다. 시작·합성·영문 다크·번들 엔진 화면과 취소 시 결과가 생성되지 않는 조건을 검사한다. 종료 코드 2는 취소 시 예상되는 실패다.
+## Reproduction and verification
+
+`test.sh` typechecks the complete module, runs report contract, risk guidance and list-state tests, and builds the app in a new temporary folder. It checks the start, synthetic, English dark-mode and bundled-engine views, and verifies that cancelling a scan creates no result. Exit code 2 is the expected failure for cancellation.
 
 ```sh
 APP=$(sh Desktop/build.sh)
 BIN="$APP/Contents/MacOS/DiskSpace"
-"$BIN" --fixture "$PWD/Desktop/example.json" --render "$TMPDIR/storage-example-$$.png"
+"$BIN" --fixture "$PWD/Desktop/example.json" --english --render "$TMPDIR/storage-example-$$.png"
 "$BIN" --fixture "$PWD/Desktop/example.json" --dark --english --category docker --width 940 --height 600 --render "$TMPDIR/storage-dark-$$.png"
 ```
 
-`--snapshot`은 저장된 실제 집계, `--fixture`는 합성 보고서를 표시한다. `--render`는 앱을 활성화하지 않으며 지정한 PNG가 이미 존재하면 실패한다. `--inspect`와 `--cancel-after`는 렌더 시험 전용이다. 개발 중 `--project-root`로 신뢰한 엔진 경로를 지정할 수 있다. 평상시에는 앱 번들의 엔진만 실행한다.
+`--snapshot` displays saved real aggregates. `--fixture` displays a synthetic report. `--render` does not activate the app and fails if the destination PNG already exists. `--inspect` and `--cancel-after` are for render tests only. During development, `--project-root` can specify a trusted engine path. Normal execution uses only the engine inside the app bundle.
 
-## 정리 도구
+## Cleanup tools
 
-실시간 검사 화면 상단에서 **정리 도구**를 연다. 예시·과거 보고서 화면에서는 시작 화면으로 돌아온 뒤 사용할 수 있다. 정리 도구를 마치면 이전 검사 결과는 비우고 새 여유 공간을 표시한다.
+Open **Cleanup tools** in the top toolbar of a live inspection screen. From a sample or previous report, return to the start screen first. Leaving a cleanup tool clears the previous inspection result and displays refreshed free space.
 
-- **다운로드 사본 정리**는 로컬 `~/Downloads` 바로 아래에 있는 두 파일을 사용자가 직접 지정한다. 같은 내용, 일치하는 권한과 확장 속성, 현재 사용자 소유, 단일 링크와 512 MiB 이하를 확인한다. 파일 ID와 변경 시각을 재확인한 뒤 한 사본만 휴지통에 넣는다. 동기화 여부와 다른 앱의 참조는 사용자가 확인해야 한다. 앱은 휴지통을 비우지 않는다.
-- **테스트 빌드 정리**는 macOS가 지정한 사용자 전용 임시 폴더의 `disk-space-checks.XXXXXX` 아래에서 이 프로젝트의 `contract`, `guidance`, `dashboard` 실행 파일만 다룬다. 동일한 최신 사본이 있는 경우에만 이전 항목을 따로 검토한다. 실행 직전 사용 상태와 SHA-256, 실제 바이트, 식별자와 시각을 다시 대조한 뒤 영구 삭제한다. 복구하려면 보존본을 원래 경로로 복사하거나 `sh Desktop/test.sh`로 새 테스트 빌드를 만든다. 보존본도 임시 폴더에 있으므로 장기 백업으로 쓸 수 없다.
-- 다른 프로젝트의 빌드 산출물, 도구 캐시, Git 작업공간과 개인 자료의 영구 삭제는 지원하지 않는다. 작업 직전과 직후의 볼륨 여유 공간은 동시 작업에 따라 달라질 수 있다.
+- **Review download copies** requires the operator to select two files directly inside local `~/Downloads`. It checks identical content, matching permissions and extended attributes, current-user ownership, a single link and a size no greater than 512 MiB. After rechecking file identifiers and change times, it moves one copy to Trash. The operator must check synchronization and references from other apps. The app does not empty Trash.
+- **Clean test builds** handles only this project's `contract`, `guidance` and `dashboard` executables under `disk-space-checks.XXXXXX` in the private temporary directory assigned by macOS. An older item is offered for review only when an identical newer copy exists. Immediately before permanent removal, the tool rechecks use, SHA-256, actual bytes, identifiers and timestamps. To recover, copy the retained file back to the original path or create a new test build with `sh Desktop/test.sh`. The retained file is also temporary and cannot serve as a long-term backup.
+- Permanent deletion of other projects' build outputs, tool caches, Git workspaces and personal data is unsupported. Other activity can change volume free space between the measurements immediately before and after a task.
 
-### 휴지통 연동 시험
+### Trash integration test
 
-일반 테스트는 휴지통 이동을 대체 함수로 검증한다. 아래 별도 시험은 임시 파일 두 개를 만들고 실제 macOS 휴지통에 하나를 옮긴 뒤 되가져와 두 내용을 확인한다. 기존 휴지통 항목은 건드리지 않는다.
+Ordinary tests substitute a function for the Trash operation. The separate test below creates two temporary files, moves one to the actual macOS Trash, restores it, and checks both files' content. It leaves pre-existing Trash items untouched.
 
 ```sh
 OUT="$(mktemp -d)"
@@ -53,4 +57,4 @@ swiftc -swift-version 5 -warnings-as-errors -parse-as-library Desktop/DuplicateR
 "$OUT/trash-check" --temporary-pair
 ```
 
-실제 사용자 자료의 장기 관측과 VoiceOver 청취, 일반 사용자 과제 검증 및 공증은 남아 있다.
+Long-term observation with real user data, VoiceOver listening, general user task testing and notarization remain outstanding.

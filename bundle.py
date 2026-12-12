@@ -1,4 +1,4 @@
-"""격리 시험용 독립 아카이브. 원본 삭제와 교체 기능은 제공하지 않는다."""
+"""Standalone archives for isolated tests. Originals cannot be deleted or replaced."""
 from __future__ import annotations
 
 import argparse
@@ -22,7 +22,7 @@ MANIFEST_LIMIT = 1024 * 1024
 
 
 class BundleError(ValueError):
-    """안전 계약을 충족하지 못했다."""
+    """The safety contract was not met."""
 
 
 def _name(value: str) -> str:
@@ -30,12 +30,12 @@ def _name(value: str) -> str:
     if (not value or value.startswith('/') or '\\' in value or '\x00' in value
             or any(p in ('', '.', '..') for p in value.split('/'))
             or str(PurePosixPath(value)) != value or not parts):
-        raise BundleError('안전하지 않은 상대경로')
+        raise BundleError('Unsafe relative path')
     return value
 
 
 def _directory(path: Path, private: bool = False) -> int:
-    """절대 경로의 모든 조상을 nofollow 핸들로 연다."""
+    """Open every ancestor of an absolute path without following symbolic links."""
     path = Path(os.path.abspath(path))
     fd = os.open('/', os.O_RDONLY | os.O_DIRECTORY)
     try:
@@ -45,7 +45,7 @@ def _directory(path: Path, private: bool = False) -> int:
             fd = new
         info = os.fstat(fd)
         if info.st_uid != os.getuid() or (private and stat.S_IMODE(info.st_mode) != 0o700):
-            raise BundleError('현재 소유자의 전용 0700 디렉터리가 필요함')
+            raise BundleError('A directory owned by the current user is required, with mode 0700 for private operations')
         return fd
     except BaseException:
         os.close(fd)
@@ -72,7 +72,7 @@ def _has_xattrs(fd: int) -> bool:
         libc.flistxattr.restype = ctypes.c_ssize_t
         size = libc.flistxattr(fd, None, 0, 0)
         if size < 0:
-            raise BundleError('확장 속성 조회 실패')
+            raise BundleError('Unable to list extended attributes')
         return size != 0
     attribute = 'listxattr'
     return bool(getattr(os, attribute)(fd))
@@ -87,18 +87,18 @@ def _xattrs(fd: int) -> dict[str, str]:
     libc = ctypes.CDLL(None, use_errno=True)
     size = libc.flistxattr(fd, None, 0, 0)
     if size < 0:
-        raise BundleError('생성물 확장 속성 조회 실패')
+        raise BundleError('Unable to list output extended attributes')
     buffer = ctypes.create_string_buffer(size)
     if libc.flistxattr(fd, buffer, size, 0) != size:
-        raise BundleError('생성물 확장 속성 변경 감지')
+        raise BundleError('Output extended attributes changed')
     result: dict[str, str] = {}
     for name in filter(None, buffer.raw.split(b'\0')):
         length = libc.fgetxattr(fd, name, None, 0, 0, 0)
         if not 0 <= length <= 65536:
-            raise BundleError('확장 속성 크기 미지원')
+            raise BundleError('Unsupported extended attribute size')
         value = ctypes.create_string_buffer(length)
         if libc.fgetxattr(fd, name, value, length, 0, 0) != length:
-            raise BundleError('확장 속성 읽기 실패')
+            raise BundleError('Unable to read an extended attribute')
         result[name.decode()] = base64.b64encode(value.raw).decode()
     return result
 
@@ -109,7 +109,7 @@ def _set_xattrs(fd: int, values: dict[str, str]) -> None:
         if sys.platform == 'darwin':
             libc = ctypes.CDLL(None, use_errno=True)
             if libc.fsetxattr(fd, name.encode(), value, len(value), 0, 0) != 0:
-                raise BundleError('확장 속성 복원 실패')
+                raise BundleError('Unable to restore an extended attribute')
         else:
             attribute = 'setxattr'
             getattr(os, attribute)(fd, name, value)
@@ -120,10 +120,10 @@ def _metadata(fd: int) -> dict[str, Any]:
     if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
             or info.st_nlink != 1 or info.st_size > LIMIT
             or stat.S_IMODE(info.st_mode) & 0o7000 or getattr(info, 'st_flags', 0)):
-        raise BundleError('일반 파일·단일 소유자·단일 링크·지원 속성 조건 불충족')
+        raise BundleError('File must be regular, owned by the current user, have one link and supported attributes')
     attrs = _xattrs(fd)
     if any('acl' in name.lower() for name in attrs):
-        raise BundleError('ACL 확장 속성 미지원')
+        raise BundleError('ACL extended attributes are unsupported')
     if sys.platform == 'darwin':
         libc = ctypes.CDLL(None, use_errno=True)
         libc.acl_get_fd_np.argtypes = [ctypes.c_int, ctypes.c_int]
@@ -133,20 +133,20 @@ def _metadata(fd: int) -> dict[str, Any]:
         acl = libc.acl_get_fd_np(fd, 0x100)
         if not acl:
             if ctypes.get_errno() != 2:
-                raise BundleError('ACL 조회 실패')
+                raise BundleError('Unable to read the ACL')
         else:
             try:
                 entry = ctypes.c_void_p()
                 result = libc.acl_get_entry(acl, 0, ctypes.byref(entry))
                 if result != 0:
                     if ctypes.get_errno() != 22:
-                        raise BundleError('ACL 조회 불확실')
+                        raise BundleError('Unable to determine the ACL')
                 else:
-                    raise BundleError('ACL이 있는 파일은 보존 미지원으로 제외')
+                    raise BundleError('Files with ACLs are excluded because ACL preservation is unsupported')
             finally:
                 libc.acl_free(acl)
     elif not sys.platform.startswith('linux'):
-        raise BundleError('ACL 부재 검증을 지원하지 않는 운영체제')
+        raise BundleError('This operating system cannot verify the absence of an ACL')
     return {'size': info.st_size, 'mode': stat.S_IMODE(info.st_mode), 'mtime_ns': info.st_mtime_ns, 'xattrs': attrs}
 
 
@@ -158,7 +158,7 @@ def _fingerprint(fd: int) -> tuple[int, ...]:
 def _space(fd: int, required: int) -> None:
     s = os.fstatvfs(fd)
     if s.f_bavail * s.f_frsize < required:
-        raise BundleError('필요한 추가 공간 부족')
+        raise BundleError('Insufficient additional free space')
 
 
 def _json(value: Any) -> bytes:
@@ -168,55 +168,55 @@ def _json(value: Any) -> bytes:
 def _manifest(z: zipfile.ZipFile) -> dict[str, Any]:
     items = z.infolist()
     if len(items) > MAX_FILES + 1 or len({i.filename for i in items}) != len(items):
-        raise BundleError('중복 항목 또는 항목 수 초과')
+        raise BundleError('Duplicate entries or too many entries')
     mi = z.getinfo('manifest.json')
     if mi.file_size > MANIFEST_LIMIT:
-        raise BundleError('명세 한도 초과')
+        raise BundleError('Manifest exceeds its size limit')
     raw = z.read(mi)
     envelope = json.loads(raw)
     m = envelope['manifest']
     if hashlib.sha256(_json(m)).hexdigest() != envelope['sha256']:
-        raise BundleError('명세 무결성 실패')
+        raise BundleError('Manifest integrity check failed')
     if m['format'] != 'disk-space-fixture' or m['version'] != 1 or m['metadata'] != 'mode+mtime_ns+xattrs; acl=empty':
-        raise BundleError('지원하지 않는 형식')
+        raise BundleError('Unsupported format')
     files = m['files']
     if not isinstance(files, list) or not 1 <= len(files) <= MAX_FILES:
-        raise BundleError('파일 수 범위 오류')
+        raise BundleError('File count is out of range')
     names: set[str] = set()
     blobs: dict[str, int] = {}
     total = 0
     for f in files:
         name = _name(f['path'])
         if name in names or any(name.startswith(n + '/') or n.startswith(name + '/') for n in names):
-            raise BundleError('복원 경로 충돌')
+            raise BundleError('Restore paths conflict')
         names.add(name)
         if not isinstance(f['xattrs'], dict) or len(_json(f['xattrs'])) > 100000:
-            raise BundleError('확장 속성 명세 한도 초과')
+            raise BundleError('Extended attribute manifest exceeds its size limit')
         for key, value in f['xattrs'].items():
             if not isinstance(key, str) or '\x00' in key or 'acl' in key.lower():
-                raise BundleError('확장 속성 이름 미지원')
+                raise BundleError('Unsupported extended attribute name')
             base64.b64decode(value, validate=True)
         digest = f['sha256']
         if not isinstance(digest, str) or len(digest) != 64 or any(c not in '0123456789abcdef' for c in digest):
-            raise BundleError('해시 형식 오류')
+            raise BundleError('Invalid hash format')
         if (type(f['size']) is not int or not 0 <= f['size'] <= LIMIT
                 or type(f['mode']) is not int or not 0 <= f['mode'] <= 0o777
                 or type(f['mtime_ns']) is not int or f['mtime_ns'] < 0):
-            raise BundleError('메타데이터 범위 오류')
+            raise BundleError('Metadata is out of range')
         total += f['size']
         if digest in blobs and blobs[digest] != f['size']:
-            raise BundleError('중복 내용 크기 불일치')
+            raise BundleError('Identical content hashes have different sizes')
         blobs[digest] = f['size']
     if total > LIMIT:
-        raise BundleError('복원 전체 크기 한도 초과')
+        raise BundleError('Total restore size exceeds its limit')
     if {i.filename for i in items} != {'manifest.json'} | {'blobs/' + h for h in blobs}:
-        raise BundleError('명세와 실제 항목 불일치')
+        raise BundleError('Archive entries do not match the manifest')
     for i in items:
         if (i.flag_bits & 1 or i.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_ZSTANDARD)
                 or stat.S_IFMT(i.external_attr >> 16) not in (0, stat.S_IFREG)):
-            raise BundleError('링크·특수·암호화·미지원 압축 항목')
+            raise BundleError('Archive contains a link, special file, encrypted entry or unsupported compression')
         if i.filename != 'manifest.json' and i.file_size != blobs[i.filename[6:]]:
-            raise BundleError('내용 크기 불일치')
+            raise BundleError('Content size mismatch')
     return m
 
 
@@ -229,7 +229,7 @@ def _archive(path: Path) -> Any:
     try:
         _metadata(fd)
         if os.fstat(fd).st_size > LIMIT:
-            raise BundleError('아카이브 크기 한도 초과')
+            raise BundleError('Archive exceeds its size limit')
         return os.fdopen(fd, 'rb')
     except BaseException:
         os.close(fd)
@@ -251,15 +251,15 @@ def verify(archive: Path) -> dict[str, Any]:
                 while chunk := blob.read(CHUNK):
                     count += len(chunk)
                     if count > f['size']:
-                        raise BundleError('추출 한도 초과')
+                        raise BundleError('Extraction exceeds its size limit')
                     h.update(chunk)
             if count != f['size'] or h.hexdigest() != digest:
-                raise BundleError('내용 무결성 실패')
+                raise BundleError('Content integrity check failed')
         return m
 
 
 def restore(archive: Path, destination: Path) -> dict[str, Any]:
-    # 기존 경로는 빈 디렉터리라도 거부한다. 중단 시 부분 복원은 남겨 재검토한다.
+    # Reject existing paths, including empty directories. Keep partial restores for review after interruption.
     parent = _directory(destination.parent, private=True)
     try:
         with _archive(archive) as stream, zipfile.ZipFile(stream) as z:
@@ -287,18 +287,18 @@ def restore(archive: Path, destination: Path) -> dict[str, Any]:
                             while chunk := blob.read(CHUNK):
                                 count += len(chunk)
                                 if count > f['size']:
-                                    raise BundleError('복원 크기 초과')
+                                    raise BundleError('Restored content exceeds its expected size')
                                 writer.write(chunk)
                                 h.update(chunk)
                             if count != f['size'] or h.hexdigest() != f['sha256']:
-                                raise BundleError('복원 내용 불일치')
+                                raise BundleError('Restored content does not match')
                             writer.flush()
                             _set_xattrs(writer.fileno(), f['xattrs'])
                             os.fchmod(writer.fileno(), f['mode'])
                             os.utime(writer.fileno(), ns=(f['mtime_ns'], f['mtime_ns']))
                             os.fsync(writer.fileno())
                             if _metadata(writer.fileno()) != {k: f[k] for k in ('size', 'mode', 'mtime_ns', 'xattrs')}:
-                                raise BundleError('메타데이터 복원 불일치')
+                                raise BundleError('Restored metadata does not match')
                     finally:
                         os.close(fd)
             finally:
@@ -310,9 +310,9 @@ def restore(archive: Path, destination: Path) -> dict[str, Any]:
 
 def create(root: Path, names: list[str], archive: Path, *, fixture: bool = False) -> dict[str, Any]:
     if not fixture:
-        raise BundleError('시험 자료임을 명시해야 함; 실사용 자료 처리 미승인')
+        raise BundleError('Explicitly identify test fixtures. Processing real user data is not authorized')
     if not 1 <= len(names) <= MAX_FILES or len(set(names)) != len(names):
-        raise BundleError('파일 목록 범위 또는 중복 오류')
+        raise BundleError('File list is out of range or contains duplicates')
     for name in names:
         _name(name)
     source = _directory(root, private=True)
@@ -327,14 +327,14 @@ def create(root: Path, names: list[str], archive: Path, *, fixture: bool = False
             try:
                 total += _metadata(fd)['size']
                 if os.fstat(fd).st_dev != device:
-                    raise BundleError('다른 볼륨 원본 미지원')
+                    raise BundleError('Source files on another volume are unsupported')
                 snapshots[name] = _fingerprint(fd)
             finally:
                 os.close(fd)
         if total > LIMIT:
-            raise BundleError('1GB 전체 한도 초과')
+            raise BundleError('Total source size exceeds the 1 GB limit')
         if 2 * total + 32 * CHUNK > LIMIT:
-            raise BundleError('아카이브·복원·여유의 1GB 작업 공간 한도 초과')
+            raise BundleError('Archive, restore and reserve space exceed the 1 GB workspace limit')
         _space(parent, 3 * total + 32 * CHUNK)
         fd, temporary = tempfile.mkstemp(prefix='.bundle-', dir=archive.parent)
         files: list[dict[str, Any]] = []
@@ -345,13 +345,13 @@ def create(root: Path, names: list[str], archive: Path, *, fixture: bool = False
                 with os.fdopen(inp, 'rb') as reader:
                     metadata = _metadata(reader.fileno())
                     if _fingerprint(reader.fileno()) != snapshots[name]:
-                        raise BundleError('원본 변경 감지')
+                        raise BundleError('Source file changed')
                     h = hashlib.sha256()
                     hashed = 0
                     while chunk := reader.read(CHUNK):
                         hashed += len(chunk)
                         if hashed > metadata['size']:
-                            raise BundleError('해시 도중 원본 증가 감지')
+                            raise BundleError('Source file grew while hashing')
                         h.update(chunk)
                     digest = h.hexdigest()
                     reader.seek(0)
@@ -361,21 +361,21 @@ def create(root: Path, names: list[str], archive: Path, *, fixture: bool = False
                             while chunk := reader.read(CHUNK):
                                 count += len(chunk)
                                 if count > metadata['size']:
-                                    raise BundleError('원본 증가 감지')
+                                    raise BundleError('Source file grew')
                                 writer.write(chunk)
                         seen.add(digest)
                     if _fingerprint(reader.fileno()) != snapshots[name]:
-                        raise BundleError('원본 변경 감지')
+                        raise BundleError('Source file changed')
                     files.append({'path': name, 'sha256': digest, **metadata})
             m = {'format': 'disk-space-fixture', 'version': 1,
                  'metadata': 'mode+mtime_ns+xattrs; acl=empty', 'files': files}
             raw = _json({'manifest': m, 'sha256': hashlib.sha256(_json(m)).hexdigest()})
             if len(raw) > MANIFEST_LIMIT:
-                raise BundleError('명세 크기 초과')
+                raise BundleError('Manifest exceeds its size limit')
             z.writestr('manifest.json', raw)
         temporary_path = Path(temporary)
         if temporary_path.stat().st_size > LIMIT:
-            raise BundleError('아카이브 한도 초과')
+            raise BundleError('Archive exceeds its size limit')
         command = [sys.executable, '-B', str(Path(__file__).absolute())]
         subprocess.run(command + ['verify', str(temporary_path)], check=True, capture_output=True)
         with tempfile.TemporaryDirectory(prefix='.bundle-check-', dir=archive.parent) as scratch:
@@ -386,10 +386,10 @@ def create(root: Path, names: list[str], archive: Path, *, fixture: bool = False
             fd = _open(source, name)
             try:
                 if _fingerprint(fd) != snapshots[name]:
-                    raise BundleError('최종 원본 변경 감지')
+                    raise BundleError('Source file changed during final verification')
             finally:
                 os.close(fd)
-        # link는 목적지 존재 시 실패하며 기존 파일을 교체하지 않는다.
+        # Link creation fails if the destination exists and leaves existing files in place.
         os.link(temporary, archive.name, dst_dir_fd=parent, follow_symlinks=False)
         s = temporary_path.stat()
         return {'files': len(files), 'unique_blobs': len(seen), 'source_logical_bytes': total,
@@ -427,7 +427,7 @@ def main() -> int:
         print(json.dumps(result, sort_keys=True))
         return 0
     except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile, subprocess.CalledProcessError) as exc:
-        print('차단: ' + str(exc), file=sys.stderr)
+        print('Blocked: ' + str(exc), file=sys.stderr)
         return 1
 
 

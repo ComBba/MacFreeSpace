@@ -1,98 +1,98 @@
-# 사용자가 정리 여부를 결정하는 화면
+# Helping users decide what to clean
 
-이 문서는 다음 개발판의 설계와 합격 기준이다. [현재 구현 범위](DEVELOPMENT.md)와 구분한다. 사용자가 상세 화면 한 곳에서 “누가 왜 쓰는지, 지금 바꾸면 무슨 일이 생기는지, 어떻게 되돌리는지, 실제로 얼마나 남는지”를 설명하고 그대로 두는 선택까지 할 수 있어야 한다.
+This document defines the design and acceptance criteria for a future development version. Read it alongside the [current implementation scope](DEVELOPMENT.md). A single detail view must explain who uses an item and why, what a change would affect, how to recover, and how much free space would remain. Keeping the item must remain an available choice.
 
-## 1. 첫 화면에서 결정까지
+## 1. From the first screen to a decision
 
-1. **어디에 쓰고 있나요?** 현재 여유와 조사 범위를 표시하고 사용량을 용도별로 나눈다. 큰 범주를 누르면 실제 앱·프로젝트·작업별로 펼쳐진다. 사용 중, 재사용을 위해 유지, 보존 필요, 확인이 필요한 공간을 구분한다. 권한 거부와 집계 차이는 별도 표시한다.
-2. **무엇부터 살펴볼까요?** ‘지금 검토 가능’, ‘더 확인할 항목’, ‘보호 중’으로 나눈다. 첫 목록에서는 영향이 작은 동작부터, 같은 위험에서는 예상 순절감이 큰 순서로 안내한다. 큰 미확인 항목은 두 번째 목록 상단에 놓는다. 후보가 없으면 가장 큰 미확인 항목의 확인 방법을 제시한다.
-3. **항목 하나를 살펴봅니다.** 첫 줄에 용도와 사용할 앱, 둘째 줄에 현재 상태와 근거, 셋째 줄에 변경 시 영향과 복구 가능성을 쓴다. 권장 이유와 그대로 둘 이유를 함께 보여준다. 펼치면 증거와 대상 파일을 확인한다. 일반 모드와 개발자 모드의 조치 가능 여부는 같다.
-4. **선택 결과를 비교합니다.** 기본 선택은 0개다. ‘그대로 두기’는 이번 계획에서 제외하고 ‘항상 보호’는 이후 검사에도 적용한다. ‘다시 확인’은 해당 근거만 갱신한다. 동일한 소유자·용도·위험·복구 절차의 항목만 함께 선택할 수 있고 개별 해제가 가능하다. 보호를 풀어도 새로 검사하기 전에는 선택하지 못한다.
-5. **변경 전에 확인합니다.** 바뀌는 대상, 남길 원본과 위치, 영향을 받는 앱, 복구 방법, 되돌릴 수 없는 단계, 지금과 이후의 예상 여유를 요약한다. ‘선택 검토’와 ‘선택한 3개를 휴지통으로 이동’처럼 실행을 구별한다. 조건이 달라지면 해당 묶음을 중지하고 바뀐 이유를 보여준다.
-6. **끝난 뒤 확인합니다.** 성공·건너뜀·실패를 구분하고 실측 여유 변화와 예상 차이를 표시한다. 복구 가능 항목에는 ‘원래 위치로 복원’, 재생성만 가능하면 ‘다시 만드는 방법’을 제공한다. 중단 뒤 미완료 항목은 재검사한다.
+1. **What is using this space?** Show current free space and inspection coverage, then group usage by purpose. Expand large categories into actual apps, projects, and jobs. Distinguish current use, retention for reuse, required preservation, and space needing further investigation. Show permission denials and accounting differences separately.
+2. **What should I review first?** Separate items into Ready for review, Needs more evidence, and Protected. Present lower-impact actions first. Within the same risk level, prioritize the largest expected net saving. Put large unknown items at the top of the second list. If no candidates qualify, explain how to investigate the largest unknown item.
+3. **Review one item.** The first line states its purpose and the app that uses it. The second gives its current status and supporting evidence. The third explains the impact of a change and the recovery options. Show reasons to act and reasons to keep it. Expanding the item reveals evidence and target files. Standard and developer modes permit the same actions.
+4. **Compare the selected outcome.** Start with zero selections. Keep as is excludes an item from this plan. Always protect also applies to future scans. Check again refreshes only the relevant evidence. Group selection is available only for items with the same owner, purpose, risk, and recovery procedure. Individual items can be deselected. Removing protection does not make an item selectable until it has been scanned again.
+5. **Confirm before changing anything.** Summarize the targets, the originals to retain and their locations, affected apps, recovery procedure, irreversible steps, and current and projected free space. Distinguish review from execution with labels such as Review selection and Move 3 selected files to Trash. If conditions change, stop that group and explain why.
+6. **Check the result.** Distinguish completed, skipped, and failed items. Show the measured change in free space and its difference from the estimate. Offer Restore to original location for recoverable items and How to rebuild for items that can only be regenerated. Rescan unfinished items after an interruption.
 
-## 2. 사용 중이라는 말에 필요한 근거
+## 2. Evidence required for usage status
 
-| 표시할 상태 | 필요한 근거와 표현 | 판단 |
+| Status shown | Required evidence and wording | Decision |
 |---|---|---|
-| 지금 사용 중 | 해당 파일·작업공간과 실행 작업의 직접 연결, 확인 시각 | 보호. 작업 종료 뒤 재검사 |
-| 다시 사용할 예정 | 예약된 빌드, 재개 가능한 세션, 복구 또는 배포 참조 | 보호. 어떤 작업이 필요한지 표시 |
-| 최근 사용 확인 | 소유 도구의 실제 사용 기록과 시각·관측 기간 | 유지. 다시 만들 때의 비용 표시 |
-| 관측 기간에 사용 기록 없음 | 출처와 관측 기간이 명확하고 해당 기간 조회가 완전함 | 추가 근거가 있을 때만 후보 심사 |
-| 사용 여부 미확인 | 경로 추정뿐이거나 조회 실패·누락·충돌·오래된 관측 | 보류. 무엇을 다시 확인할지 표시 |
+| In use now | A direct connection between the file or workspace and a running job, with the observation time | Protect. Rescan after the job ends. |
+| Needed again | A scheduled build, resumable session, or recovery or deployment reference | Protect. Identify the job that needs it. |
+| Recent use confirmed | Actual usage records from the owning tool, with timestamps and the observation period | Keep. Show the cost of recreating it. |
+| No usage recorded during the observation period | A known source and observation period, with complete coverage for that period | Consider eligibility only when additional evidence supports it. |
+| Usage unverified | Location-based inference alone, failed or incomplete queries, conflicting evidence, or stale observations | Hold. Explain what to check again. |
 
-수정일은 ‘마지막 수정’으로만 표시한다. 파일을 읽은 시점, 앱을 마지막으로 실행한 시점, 해당 파일을 실제로 사용한 시점은 구분한다. 사용 기록이 없더라도 정리 가능하다고 단정하지 않는다. 확인된 소유자가 없으면 ‘폴더 위치상 Android 관련 자료로 추정’처럼 쓴다. 개인적인 용도는 사용자가 표시할 수 있으며 이 응답으로 시스템 보호나 증거 부족을 무시할 수 없다.
+Label a modification timestamp only as Last modified. Distinguish when a file was read, when an app last ran, and when that specific file was actually used. Missing usage records do not establish that an item can be cleaned. Without a confirmed owner, use wording such as Likely Android-related, based on folder location. Users may describe personal uses, but that response cannot override system protection or missing evidence.
 
-## 3. 위험은 선택한 동작에 따라 설명한다
+## 3. Explain risk for the selected action
 
-| 영향 | 사용자가 알아야 할 내용 | 선택 범위 |
+| Impact | What the user needs to know | Available choices |
 |---|---|---|
-| 낮음 | 일회성 출력이며 완료 작업과 복구 경로가 더는 참조하지 않는다. 없어지는 항목과 다시 만드는 방법을 표시한다. | 검증된 항목만 개별 또는 묶음 선택. 영구 제거는 복원 불가를 별도 고지 |
-| 주의 | 다음 실행 지연, 인터넷·계정 필요, 다시 받을 용량, 압축 해제와 복원 절차가 생길 수 있다. | 비용과 대안을 비교한 뒤 선택. 시간·용량을 측정하지 못했다면 ‘미측정’ 표시 |
-| 높음 | 개인 자료의 위치가 바뀌거나 다른 작업의 링크가 끊길 수 있다. | 첫 배포에서는 보존본과 독립성이 확인된 로컬 중복 다운로드만 개별 휴지통 이동. 나머지는 조회 전용 |
-| 판단 보류 | 사용처, 복구 조건, 공유 관계 또는 예상 영향이 불명확하다. | 유지·확인·보호만 가능. 추가 확인에 필요한 근거를 한 문장으로 설명 |
-| 보호 | 실행 중인 작업, 고유한 사용자 상태, 복구·보안·운영 정책이 해당한다. | 변경 선택 불가. 보호 이유와 정책 표시 |
+| Low | The item is a one-time output that completed jobs and recovery paths no longer reference. Identify what will disappear and how to recreate it. | Select verified items individually or as a group. Explain separately that permanent removal cannot be undone. |
+| Caution | The next run may take longer or need internet access, an account, downloads, extraction, or restoration. | Compare costs and alternatives before selecting. Label unmeasured time or storage costs as Not measured. |
+| High | Personal files may move or links used by other jobs may break. | In the first release, allow individual Trash moves only for local duplicate downloads with a verified retained copy and independence from other uses. Keep other items inspection-only. |
+| On hold | Purpose, recovery conditions, sharing relationships, or expected impact is unclear. | Allow Keep, Check again, and Protect only. Explain the evidence needed in one sentence. |
+| Protected | A running job, unique user state, or recovery, security, or operational policy requires preservation. | Disable changes. Show the reason and policy. |
 
-색상만으로 구별하지 않는다. 예상 피해가 여러 개면 가장 큰 영향을 먼저 표시한다. 압축 **시험**과 **원본 교체**의 위험을 각각 평가한다. 할당량이 크다는 이유로 보호를 낮추지 않는다.
+Do not rely on color alone. If several impacts apply, show the largest first. Evaluate the risks of a compression **test** and **replacing originals** separately. A large allocation does not reduce protection.
 
-## 4. 용도별로 사용자가 볼 설명
+## 4. Explanations by purpose
 
-아래는 조건에 따른 문구 예시다. 각 기기에서 근거를 확보한 문장만 표시한다.
+The following wording depends on the evidence available. Show a statement only when that device provides evidence for it.
 
-| 항목 | 무엇에 쓰이는지 확인할 방법 | 정리하면 생길 일과 가능한 결정 |
+| Item | How to establish its purpose | Cleanup effects and possible decisions |
 |---|---|---|
-| 앱·패키지 캐시 | 앱의 임시 저장소인지, 최근 반복 사용과 다시 받기 가능 여부 | 다음 실행이 느려지거나 오프라인에서 실패할 수 있다. 자주 쓰면 유지하고 일회성 캐시만 검토 |
-| CI·빌드 출력과 의존성 | 소유 작업의 종료·예약, 재빌드 시험, 버전 고정과 배포 참조 | 다음 빌드가 늦거나 같은 버전을 못 받을 수 있다. 완성된 배포본과 재생성 가능한 출력 분리 |
-| CI 로그·반복 진단 자료 | 장애 조사·감사 보존 기간, 원래 경로를 읽는 도구, 실제 복원 시험 | 압축 후 검색·진단에 먼저 복원이 필요할 수 있다. 위치가 필요하면 유지하고 나머지만 압축 검토 |
-| 중복 다운로드 | 사본별 위치, 본문 일치, 속성, 동기화, 다른 앱의 참조와 남길 사본 | 내용이 같아도 바로가기가 끊길 수 있다. 사본 비교 후 보관본을 지정한다. 휴지통 이동 직후 회수량은 0 |
-| Git 워크트리·Orca | 저장하지 않은 변경, 원격에 없는 커밋, 무시 파일, 세션 재개·다른 작업자 사용 | 편집 내용이나 작업 재개 위치를 잃을 수 있다. 보호·보류 이유를 표시하고 원본 작업공간은 조회만 허용 |
-| Docker | 빌드 캐시·이미지·볼륨 분리, 실행·공유 여부와 로컬 엔진 확인 | 빌드 지연과 데이터베이스 손실을 구별한다. 데이터 볼륨은 보호하고 검증된 전용 캐시만 검토 |
-| Android·가상 기기 | 설치 도구, 기기 이미지, 가상 기기 안에 저장한 상태 구분 | 재다운로드와 테스트 기기 내부 데이터 소실은 복구 방법이 다르다. 사용자 상태는 보호하고 이미지는 조회만 허용 |
-| AI 모델·세션 | 모델 버전과 재다운로드 권한, 대화·실험·복구 이력 구분 | 재다운로드 비용이나 대화 재개 불가를 설명한다. 모델은 조회만 하고 세션은 보호 |
-| 백업·복구본 | 정책상 필요한 복원 지점, 되돌릴 배포 버전과 참조 | 장애 시 돌아갈 시점이 사라질 수 있다. 보존 대상은 선택에서 제외 |
-| 기타·접근 불가 | 용량이 큰 하위 폴더부터 보여주고 조회 실패 이유 표시 | 용도를 확인할 수 없다. ‘폴더에서 보기’ 또는 ‘다시 확인’으로 안내하고 예상량에 넣지 않는다 |
+| App and package caches | Confirm that the owning app treats it as temporary storage, whether it is reused frequently, and whether it can be downloaded again. | The next run may be slower or fail offline. Keep frequently used caches and review one-time caches only. |
+| CI and build outputs and dependencies | Check completed and scheduled jobs, rebuild tests, pinned versions, and deployment references. | The next build may be slower or unable to retrieve the same version. Distinguish finished releases from reproducible outputs. |
+| CI logs and repeated diagnostic material | Check incident investigation and audit retention periods, tools that read the original path, and an actual restoration test. | Searching or diagnosing may require restoration after compression. Retain files whose locations are required and consider archiving the rest. |
+| Duplicate downloads | Check every copy's location, identical contents, attributes, synchronization, references from other apps, and the copy to retain. | Identical content can still have path dependencies. Compare copies and designate a keeper. Immediate reclaimed space after a Trash move is 0. |
+| Git worktrees and Orca | Check unsaved changes, commits absent from the remote, ignored files, session resumption, and other workers' use. | Edits or the location needed to resume work may be lost. Explain protection and hold decisions. Allow inspection only for original workspaces. |
+| Docker | Separate build cache, images, and volumes. Verify current use, sharing, and the local engine. | Distinguish slower builds from database loss. Protect data volumes and review verified dedicated cache only. |
+| Android and virtual devices | Distinguish installation tools, device images, and state stored inside each virtual device. | Redownloading and recovering internal test-device data require different procedures. Protect user state and make images inspection-only. |
+| AI models and sessions | Distinguish model versions and download authorization from conversations, experiments, and recovery history. | Explain download costs or loss of session resumption. Make models inspection-only and protect sessions. |
+| Backups and recovery copies | Check policy-required restore points, deployment versions used for rollback, and their references. | Removing them can eliminate a recovery point after an incident. Exclude required copies from selection. |
+| Other and inaccessible space | Show the largest subfolders first and explain failed queries. | The purpose remains unknown. Offer Show in folder or Check again and exclude it from estimates. |
 
-## 5. 사용자가 보게 될 예시
+## 5. Examples shown to users
 
-다음은 모두 합성 사례다.
+All examples below use synthetic data.
 
-> **영상 편집 앱의 미리보기 파일 1.2GB · 주의 · 유지 권장**<br>
-> 지난 7일 동안 이 프로젝트에서 미리보기를 4번 사용했습니다. 원본 영상은 다른 위치에 있습니다.<br>
-> 정리하면 다음 편집 때 미리보기를 다시 만듭니다. 같은 프로젝트의 직전 생성 시간은 6분이었습니다.<br>
-> **[그대로 두기] [사용 기록 보기]**
+> **Video editor previews, 1.2 GB · Caution · Keep recommended**<br>
+> This project used the previews four times in the last seven days. The source video is stored elsewhere.<br>
+> Cleaning them would regenerate previews on the next edit. The last generation for this project took six minutes.<br>
+> **[Keep as is] [View usage records]**
 
-> **완료한 빌드의 오류 기록 300MB · 판단 보류 · 압축 검토**<br>
-> 작업은 끝났습니다. 원래 위치를 읽는 프로그램이 있는지는 아직 확인하지 못했습니다.<br>
-> 압축본은 약 20MB로 예상됩니다. 원본을 함께 두면 여유가 약 20MB 줄고, 복원 검증과 원본 교체까지 마쳐야 약 280MB 늘어납니다.<br>
-> **[원래 위치가 필요한지 확인] [그대로 두기]** · 교체는 잠겨 있습니다.
+> **Completed-build error logs, 300 MB · On hold · Review archiving**<br>
+> The job has finished. We have not confirmed whether any program reads the original location.<br>
+> The estimated archive size is 20 MB. Keeping the originals would reduce free space by about 20 MB. An increase of about 280 MB requires verified restoration followed by replacement of the originals.<br>
+> **[Check whether the original location is required] [Keep as is]** · Replacement is locked.
 
-> **설치 파일 3개 · 본문 일치 · 보관할 사본 미지정**<br>
-> 같은 내용이 세 곳에 있습니다. 어떤 위치가 필요한지 확인하려면 각 폴더를 열어 보세요.<br>
-> 사본을 휴지통으로 옮겨도 바로 늘어나는 공간은 0B입니다.<br>
-> **[사본 비교] [모두 유지]**
+> **Three installers · Identical contents · No keeper selected**<br>
+> The same content exists in three locations. Open each folder to establish which locations are needed.<br>
+> Moving a copy to Trash immediately reclaims 0 B.<br>
+> **[Compare copies] [Keep all]**
 
-> **자동 빌드의 임시 출력 600MB · 낮음 · 제거 권장**<br>
-> 작업이 끝났고 다음 작업과 복구 절차에서 이 파일을 쓰지 않습니다. 같은 입력으로 다시 만드는 시험을 통과했습니다.<br>
-> 제거하면 약 600MB가 늘어납니다. 원래 파일로 되돌릴 수 없으며 필요할 때 다시 빌드해야 합니다.<br>
-> **[정리 목록에 추가] [그대로 두기]** · 이 단계에서는 파일을 변경하지 않습니다.
+> **Temporary automated-build output, 600 MB · Low impact · Removal recommended**<br>
+> The job has finished. Future jobs and recovery procedures do not use this file. A rebuild test with the same inputs passed.<br>
+> Removal would free about 600 MB. The original file cannot be restored and must be rebuilt if needed.<br>
+> **[Add to cleanup list] [Keep as is]** · Files remain unchanged at this stage.
 
-## 6. 구현 순서와 통과 조건
+## 6. Implementation order and acceptance criteria
 
-1. **M1·M2에서 근거부터 연결한다.** `report.py`의 범주 합계와 개별 대상 정보를 분리한다. 각 대상은 식별자, 소유자와 용도, 사용 상태, 근거 출처·시각·기간·누락, 권장·유지 이유, 다음 확인 방법을 가진다. 동작별로 영향, 복원 방법, 필요한 시간·네트워크·임시 공간, 즉시·조건부 순변화, 허용 여부와 차단 사유를 기록한다. 미측정 값은 0과 구별한다. 민감한 경로는 로컬 상세 보기에만 둔다.
-2. **M3~M6에서 사례를 연결한다.** 첫 흐름은 중복 다운로드 비교, CI 로그 압축, 사용 중인 워크트리 보호다. 그다음 앱·빌드 캐시와 대용량 미분류 영역을 확장한다. `developer_audit.py`, `duplicates.py`, `archive_review.py`의 조회 한계를 표시한다. 모드별로 다른 판정 규칙을 만들지 않는다.
-3. **M7 전에 선택 미리보기를 검증한다.** `preview.py`에서 동일 원본의 여러 동작 중 하나만 허용한다. 아무것도 선택하지 않으면 기준 여유와 같아야 한다. 압축본만 만들면 비용 차감, 원본 교체 후에는 순절감, 휴지통 이동은 0으로 계산한다. 이미 반영한 비용을 두 번 빼지 않는다. 추천은 선택을 자동으로 바꾸지 않는다.
-4. **M7~M8에서 확인과 결과를 연결한다.** 새 작업 시작, 사본 소실, 만료, 파일·근거 변경, 접근 거부를 주입해 실행 차단과 구체적 이유를 확인한다. 복원과 재생성을 구별하고 다른 작업으로 생긴 용량 변동은 성과에서 분리한다.
-5. **M9~M10에서 이해도를 측정한다.** 일반 사용자 5명과 개발자 5명에게 예시와 유사한 과제를 준다. 각 집단 4명 이상이 도움 없이 3분 안에 용도, 정리 영향, 복구 방법, 즉시 늘어날 공간을 설명하고 적절한 선택을 마쳐야 한다. 보호 항목 선택, 미검증 항목의 제거 추천, 선택 밖 변경, 보존 원본 소실은 각각 0건이어야 한다.
+1. **Connect evidence in M1 and M2.** Separate category totals from individual targets in <code>report.py</code>. Each target has an identifier, owner and purpose, usage status, evidence source, time, observation period and gaps, reasons to recommend or retain it, and the next verification step. Record each action's impact, restoration procedure, required time, network and temporary space, immediate and conditional net changes, eligibility, and blocking reasons. Distinguish unmeasured values from zero. Keep sensitive paths in local detail views only.
+2. **Connect the scenarios in M3 through M6.** Start with duplicate-download comparison, CI log archiving, and protection of active worktrees. Then expand to app and build caches and large unclassified areas. Display the inspection limits of <code>developer_audit.py</code>, <code>duplicates.py</code>, and <code>archive_review.py</code>. Use the same decision rules across modes.
+3. **Verify selection previews before M7.** In <code>preview.py</code>, allow only one action for the same original. With no selection, projected free space must equal the baseline. Subtract the cost of an archive when it is created. Count net savings only after replacing the originals. Count a Trash move as zero reclaimed space. Do not subtract a cost twice. Recommendations must not change the selection automatically.
+4. **Connect confirmation and results in M7 and M8.** Inject a new job, a missing keeper, expiration, file or evidence changes, and access denial. Verify blocked execution and specific explanations. Distinguish restoration from regeneration and separate storage changes caused by other jobs from cleanup results.
+5. **Measure comprehension in M9 and M10.** Give five general users and five developers tasks resembling the examples. In each group, at least four people must independently explain the purpose, cleanup effect, recovery method, and immediate storage gain, then make an appropriate choice within three minutes. There must be zero selections of protected items, removal recommendations for unverified items, changes outside the selection, and losses of retained originals.
 
-### 자동 시험에 추가할 판정 사례
+### Decision cases to add to automated tests
 
-| 입력 | 기대 결과 |
+| Input | Expected result |
 |---|---|
-| 수정한 지 1년이 지났지만 작업이 파일을 열고 있음 | ‘지금 사용 중’, 보호. 오래됐다는 추천 없음 |
-| 실행 기록 조회 실패 또는 일부만 조회 | ‘사용 여부 미확인’, 조회 실패 이유와 재검사 표시 |
-| 자주 쓰는 캐시와 재생성 가능하다는 근거가 동시에 있음 | 반복 사용과 재생성 비용을 먼저 안내하고 유지 |
-| 보존본이 사라지거나 동기화·속성 차이 발견 | 해당 그룹의 이동 선택 해제, 차단 이유 표시 |
-| 압축 후 원경로 의존성, 복원 실패 또는 임시 공간 부족 발견 | 교체 차단, 원본 유지, 미확정 절감량 제외 |
-| 선택 후 활성 빌드나 재개 가능한 세션 발견 | 묶음 실행 중지, 변경된 사용 근거를 표시 |
-| 같은 파일에 압축과 제거를 함께 선택 | 중복 거부, 선택 합계 불변 |
-| 새 범주·알 수 없는 동작·근거 누락 | 보류, 변경 버튼 없음. 일반·개발 모드와 CLI의 결론 일치 |
+| A file was modified a year ago but a job has it open. | In use now, protected. Age does not produce a removal recommendation. |
+| Usage-record lookup fails or covers only part of the data. | Usage unverified, with the failure reason and a rescan option. |
+| A frequently used cache is also known to be reproducible. | Explain repeated use and regeneration costs first, then keep it. |
+| A keeper disappears or synchronization or attribute differences are found. | Deselect moves for that group and display the blocking reason. |
+| Original-path dependencies, restoration failure, or insufficient temporary space are found after compression. | Block replacement, retain originals, and exclude unconfirmed savings. |
+| An active build or resumable session is found after selection. | Stop group execution and show the changed usage evidence. |
+| Compression and removal are selected for the same file. | Reject the duplicate action and leave the selection total unchanged. |
+| A new category, unknown action, or missing evidence is encountered. | Hold, with no change button. Standard mode, developer mode, and the CLI reach the same conclusion. |

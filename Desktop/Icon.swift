@@ -74,6 +74,6 @@ do {
     }
     print(destination.path)
 } catch {
-    fputs("아이콘 생성 실패: \(error.localizedDescription)\n", stderr)
+    fputs("Icon generation failed: \(error.localizedDescription)\n", stderr)
     exit(1)
 }

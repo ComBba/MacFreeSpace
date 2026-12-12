@@ -10,7 +10,9 @@ swiftc -target "$TARGET" -swift-version 5 -warnings-as-errors -parse-as-library 
 swiftc -target "$TARGET" -swift-version 5 -warnings-as-errors -parse-as-library Report.swift Guidance.swift GuidanceTests.swift -o "$OUT/guidance"
 "$OUT/guidance"
 swiftc -target "$TARGET" -swift-version 5 -warnings-as-errors -parse-as-library Report.swift DashboardModel.swift Inspector.swift DashboardTests.swift -o "$OUT/dashboard"
-"$OUT/dashboard" --snapshot "$PWD/fixture.json" --english --developer
+for LANGUAGE_FLAG in "" "--english" "--korean"; do
+    "$OUT/dashboard" --snapshot "$PWD/fixture.json" --developer ${LANGUAGE_FLAG:+"$LANGUAGE_FLAG"}
+done
 swiftc -target "$TARGET" -swift-version 5 -warnings-as-errors -parse-as-library BuildCopy.swift BuildCopyTests.swift -o "$OUT/build-copies"
 "$OUT/build-copies"
 swiftc -target "$TARGET" -swift-version 5 -warnings-as-errors -parse-as-library DuplicateReview.swift DuplicateReviewTests.swift -o "$OUT/download-copies"
@@ -18,7 +20,7 @@ swiftc -target "$TARGET" -swift-version 5 -warnings-as-errors -parse-as-library 
 APP=$(TMPDIR="$OUT" sh build.sh)
 BIN="$APP/Contents/MacOS/DiskSpace"
 if LC_ALL=C grep -aFq -e "$PWD/" -e "$HOME/" "$BIN"; then
-    printf '%s\n' '실행 파일에 로컬 빌드 경로가 남았습니다.' >&2
+    printf '%s\n' 'Executable contains a local build path.' >&2
     exit 1
 fi
 "$BIN" --render "$OUT/start.png"
@@ -27,7 +29,7 @@ fi
 "$BIN" --fixture "$PWD/fixture-archive.json" --width 940 --height 600 --dark --english --developer --render "$OUT/compact.png"
 "$BIN" --inspect "$PWD" --developer --render "$OUT/engine.png"
 if "$BIN" --inspect "$PWD" --cancel-after 0 --render "$OUT/cancelled.png"; then
-    printf '%s\n' '취소한 검사가 결과를 반환했습니다.' >&2
+    printf '%s\n' 'Cancelled scan returned a result.' >&2
     exit 1
 else
     test "$?" -eq 2

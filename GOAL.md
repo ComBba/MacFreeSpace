@@ -1,22 +1,27 @@
-# 제품 완성 목표
+# Product completion goal
 
-비파괴 개발과 격리 시험을 시작한다. 단계별 실증·실사용 자료 변경·출시는 서로 구분한다.
+Begin non-destructive development and isolated testing. Evaluate staged validation, changes to real user data and release separately.
 
 ```text
-ComBba/Public에서 실제로 불필요한 자료를 찾아 안전하게 정리하고 보존 가치가 있는 자료는 압축 보관할 수 있는 macOS 앱과 진단 CLI를 완성한다. 사용자는 목표량을 입력하지 않는다. 프로젝트가 조사 결과로 최종 여유 공간을 산정한다.
+Complete a macOS app and diagnostic CLI in ComBba/MacFreeSpace that identify genuinely unnecessary data for safe cleanup and retain valuable material through compressed archives. Users do not enter a storage target. The project determines expected final free space from the inspection results.
 
-[달성 조건]
-모든 단계에서 DECISIONS.md를 적용한다. 사용자가 각 자료의 쓰임새, 실제 사용 근거와 모르는 부분, 정리할 때의 손실·불편, 복구 방법과 예상 여유를 이해하고 유지·보호·재확인 또는 정리를 직접 결정할 수 있어야 한다. 설명과 근거가 불충분한 동작은 선택할 수 없다.
-① PLAN.md의 M0~M10 및 SAFETY.md를 따른다. 실기기에서 선택한 폴더의 논리·할당·고유 공간, 측정 불가 범위와 현재 여유를 앱과 CLI에서 확인한다. 같은 장치와 범위의 7일·30일 관측 전에는 장기 효과를 확정하지 않는다.
-② 일반 모드의 다운로드·캐시와 개발자 모드의 CI·빌드·패키지·Git·Orca·Docker·가상 기기를 같은 보호 정책으로 분류한다. 제거 권장·압축 보관 권장·유지·판단 보류의 근거 확인, 개별 또는 동질 묶음 선택, 확정, 재검증, 결과 확인을 한 흐름으로 연결한다.
-③ acceptance.json 전체를 자동 시험으로 옮긴다. 링크 교체, 중간 변경, 중단, 원본 소실, 권한 실패와 승인 재사용을 주입해 보호 및 선택 밖 변경 0건을 검증한다. 휴지통 이동과 원상 복구, 아카이브 손상·공간 부족 시 원본 보존, 전체 해시·메타데이터 대조와 복원, 재생성 항목 제거를 격리 APFS 자료로 실증한다.
-④ 프로젝트 최종 여유 목표는 기준 여유에 중복 없는 불필요 자료 순회수량과 적격 압축 보관의 순절감량을 더해 정한다. 미검증 전망과 사용자 선택안은 분리한다. 실제 Mac에서 선택한 범위만 처리하고 전후 바이트, 예측 오차, 서비스·백업·작업공간, 실패·보류·복원을 검증한다. 모든 후보에 처리 결과나 보류 사유를 남긴다. 용량 수치로 종료하거나 위험을 높이지 않는다.
-⑤ 한국어·영어 화면, 키보드와 VoiceOver, 두 사용자군의 사용성 과제, 동일 조건 경쟁 비교, 빌드·테스트와 설치·서명·공증·제거 증거를 남긴다. 미검증 항목을 완료로 기록하지 않는다.
+[Acceptance criteria]
+Apply DECISIONS.md at every stage. Users must understand each item's purpose, evidence of actual use, unknowns, potential losses and inconvenience, recovery method and expected free space before deciding whether to keep, protect, recheck or clean it. Actions with insufficient explanations or evidence cannot be selected.
 
-[허용과 기존 경험]
-프로젝트 규칙과 기존 실측 교훈을 우선 적용한다. 로컬 구현·실기기 진단·격리 시험·재검증을 자율 진행한다. 실행할 수 있는 버전별로 코드, 테스트 결과와 남은 한계를 보고한다. 로컬 감사 기록과 세션 원문은 공개하지 않는다.
+1. Follow M0–M10 in PLAN.md and the requirements in SAFETY.md. On a physical device, show the logical, allocated and private storage for the selected folders, unmeasurable areas and current free space in the app and CLI. Do not confirm long-term effects before 7-day and 30-day observations of the same device and scope.
 
-[보호]
-기본 선택 0개, 관리자 권한과 서비스 변경 금지, 대상·원본 재검증 필수. 시스템·인증·보존 백업·복구 경로·운영 DB·세션·활성 작업과 판정 불명 자료는 제외한다. 압축 검증 전 원본 제거, 불필요한 복제와 자동 삭제를 금지한다. 실사용자 자료 선택은 개발 승인으로 대체하지 않는다. 시험용 변경은 시험 종료 시 원복해 증명한다. 시간이나 턴 한도 도달 시 미완료 조건과 근거를 남긴다.
+2. Classify downloads and caches in standard mode and CI, builds, packages, Git, Orca, Docker and virtual devices in developer mode under the same protection policy. Connect evidence for removal, archiving, keeping and deferral with individual or equivalent-group selection, confirmation, revalidation and result review in one flow.
+
+3. Convert every case in acceptance.json into an automated test. Inject link substitution, mid-operation changes, interruption, original loss, permission failures and approval replay. Verify zero changes to protected items or items outside the selection. Demonstrate Trash moves and restoration, original preservation under archive corruption or insufficient space, full hash and metadata comparison and restore, and removal of reproducible items using isolated APFS test data.
+
+4. Determine the project's final free-space projection by adding the net reclaimable bytes of non-overlapping unnecessary items and the net savings from eligible archives to baseline free space. Separate unverified projections from the user's selected plan. Process only the selected scope on the real Mac. Verify before-and-after bytes, prediction error, services, backups and workspaces, plus failures, deferrals and restoration. Record an outcome or deferral reason for every candidate. Do not end execution or increase risk to reach a storage number.
+
+5. Record evidence for English and Korean screens, keyboard and VoiceOver use, usability tasks for both user groups, comparisons under equal conditions, builds, tests, installation, signing, notarization and uninstall. Never mark unverified items complete.
+
+[Authorization and prior experience]
+Prioritize project rules and lessons from earlier physical measurements. Proceed autonomously with local implementation, real-device diagnosis, isolated tests and revalidation. For each runnable version, report its code, test results and remaining limitations. Keep local audit records and raw sessions private.
+
+[Protection]
+Select zero items by default. Do not change administrator privileges or services. Revalidate targets and originals before execution. Exclude system files, credentials, retained backups, recovery paths, operational databases, sessions, active work and items with uncertain eligibility. Do not remove originals before archive verification, create unnecessary copies or delete automatically. Development approval does not substitute for the selection of real user data. Restore test changes at the end of each test and prove restoration. If a time or turn limit is reached, record unmet criteria and the supporting evidence.
 or stop after 100 turns
 ```

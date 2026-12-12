@@ -185,7 +185,7 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 15) {
             Text(t("검사 설정", "Inspection settings")).font(.headline)
             Picker(t("언어", "Language"), selection: $model.korean) {
-                Text("한국어").tag(true); Text("English").tag(false)
+                Text("English").tag(false); Text(t("한국어", "Korean")).tag(true)
             }
             Toggle(t("개발자 정보 표시", "Show technical details"), isOn: $model.developer)
             Divider()

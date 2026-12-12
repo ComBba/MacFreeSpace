@@ -10,7 +10,7 @@ func argument(_ flag: String) -> String? {
 }
 
 final class Inspector: ObservableObject {
-    @Published var korean = true
+    @Published var korean = arguments.contains("--korean") && !arguments.contains("--english")
     @Published var developer = false
     @Published var contentInspection = ContentInspection.off {
         didSet { if oldValue != contentInspection && !fixture && !imported { report = nil; generation = UUID() } }
@@ -37,13 +37,12 @@ final class Inspector: ObservableObject {
         if let path = argument("--fixture") ?? argument("--snapshot") {
             imported = !fixture
             do { report = try Report.read(Data(contentsOf: URL(fileURLWithPath: path))); finished = Date() }
-            catch { self.error = error.localizedDescription }
+            catch { self.error = t("이 보고서를 열 수 없습니다.", "Unable to open this report.") }
         }
-        if arguments.contains("--english") { korean = false }
         if arguments.contains("--developer") { developer = true }
         inspectDeveloper = arguments.contains("--developer")
         do { contentInspection = try ContentInspection.parse(duplicates: arguments.contains("--duplicates"), archive: argument("--archive")) }
-        catch { self.error = error.localizedDescription; invalidOptions = true }
+        catch { self.error = t("내용 검사 옵션이 잘못되었습니다.", "Invalid inspection options."); invalidOptions = true }
     }
     func t(_ ko: String, _ en: String) -> String { korean ? ko : en }
     func showExample() {
@@ -129,7 +128,7 @@ final class Inspector: ObservableObject {
                     self.error = self.t("검사 엔진 오류. 결과는 사용할 수 없습니다.", "Inspection engine failed. Results are unavailable."); return
                 }
                 do { self.report = try Report.read(data); self.finished = Date() }
-                catch { self.error = self.t("보고서 형식 오류: ", "Invalid report: ") + error.localizedDescription }
+                catch { self.error = self.t("보고서 형식이 잘못되었습니다.", "Invalid report format.") }
             }
         }
     }

@@ -28,11 +28,11 @@ def reading(parent: int, item: Item) -> Iterator[BinaryIO]:
     fd = os.open(name, os.O_NOFOLLOW | os.O_RDONLY | os.O_NONBLOCK, dir_fd=parent)
     with os.fdopen(fd, "rb") as stream:
         if signature(os.fstat(fd)) != signature(original):
-            raise ValueError("비교 직전 파일 변경")
+            raise ValueError("File changed before comparison")
         yield stream
         if (signature(os.fstat(fd)) != signature(original)
                 or signature(os.stat(name, dir_fd=parent, follow_symlinks=False)) != signature(original)):
-            raise ValueError("비교 중 파일 변경")
+            raise ValueError("File changed during comparison")
 
 
 def digest(parent: int, item: Item) -> bytes:
@@ -42,7 +42,7 @@ def digest(parent: int, item: Item) -> bytes:
         while remaining:
             data = stream.read(min(remaining, BLOCK))
             if not data:
-                raise ValueError("불완전한 읽기")
+                raise ValueError("Incomplete read")
             value.update(data)
             remaining -= len(data)
     return value.digest()
@@ -68,7 +68,7 @@ def inspect_files(root: Path) -> dict[str, object]:
     try:
         top = os.fstat(parent)
         if top.st_uid != os.getuid() or getattr(top, "st_flags", 0) & DATALESS:
-            raise ValueError("로컬 소유자 폴더 필요")
+            raise ValueError("Select a local folder you own")
         with os.scandir(parent) as entries:
             for entry in entries:
                 name = entry.name
@@ -94,13 +94,13 @@ def inspect_files(root: Path) -> dict[str, object]:
                     continue
                 first, *rest = candidates
                 if not all(identical(parent, first, other) for other in rest):
-                    raise ValueError("해시 일치 후 내용 불일치")
+                    raise ValueError("File contents differ despite matching hashes")
                 extra += len(rest)
                 logical += len(rest) * size
                 matches.append({"copies": len(candidates), "size": size,
                                 "decision": "hold", "reason": "keeper-and-metadata-unverified"})
         if signature(top) != signature(path.lstat()):
-            raise ValueError("폴더 변경")
+            raise ValueError("Folder changed")
     finally:
         os.close(parent)
     return {"matches": matches, "hashed": hashed, "excluded": skipped,

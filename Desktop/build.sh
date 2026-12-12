@@ -18,7 +18,7 @@ cat > "$OUTPUT/DiskSpace.app/Contents/Info.plist" <<'PLIST'
 <key>CFBundleExecutable</key><string>DiskSpace</string>
 <key>CFBundleIdentifier</key><string>local.diskspace.preview</string>
 <key>CFBundleIconFile</key><string>DiskSpace.icns</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>CFBundleShortVersionString</key><string>0.1.0</string>
 <key>CFBundleName</key><string>Disk Space Preview</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
