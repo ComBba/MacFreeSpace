@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://github.com/ComBba/Public/releases/tag/v0.1.0-preview.1">미리보기 다운로드</a> ·
   <a href="#시작하기">시작하기</a> ·
+  <a href="#macbook-air-실측-사례">실제 정리 내역</a> ·
   <a href="#정리할-수-있는-범위">정리 범위</a> ·
   <a href="Desktop/README.md">개발자 안내</a>
 </p>
@@ -23,7 +24,39 @@
 
 **macOS 14 이상 · 한국어와 영어 · 로컬 실행**
 
-화면의 용량은 예시입니다. 내 Mac의 수치는 직접 검사한 뒤 확인할 수 있습니다.
+위 대시보드는 예시 데이터입니다. 아래는 실제 MacBook Air 한 대에서 측정한 결과입니다.
+
+## MacBook Air 실측 사례
+
+**여유 공간이 79.88 GB에서 86.03 GB로 늘었습니다.** 2026년 12월 12일 같은 디스크에서 정리 전후를 비교한 결과입니다. 실행 중인 빌드 작업과 Android 가상 기기, 시간별 백업 24개는 유지했습니다.
+
+> **어떻게 측정했나요?** Disk Space로 사용량을 확인하고 별도 로컬 도구로 아래 작업을 수행했습니다. 미리보기 앱이 여섯 작업을 일괄 실행하지는 않습니다. [현재 앱에서 할 수 있는 일](#정리할-수-있는-범위)을 먼저 확인하세요.
+
+[![MacBook Air 실측 보고서. 여유 공간 순증가 6.15 GB와 여섯 가지 작업의 측정값](Showcase/macbook-air/00-overview.png)](Showcase/macbook-air/00-overview.png)
+
+아래 항목을 누르면 작업별 측정값과 확인 절차를 볼 수 있습니다. 요약과 상세 화면은 당시 실행 기록으로 작성한 보고서입니다.
+
+| 정리 대상 | 처리 범위 | 측정값 | 사용에 미치는 영향 |
+| --- | --- | ---: | --- |
+| [비활성 CI 의존성](Showcase/macbook-air/01-ci.png) | 4개 작업공간의 폴더 17개 | 2.17 GB | 다음 빌드에서 패키지를 다시 설치할 수 있습니다. |
+| [오래된 npx 실행 캐시](Showcase/macbook-air/02-npx.png) | 60일 넘게 변경이 없던 항목 11개 | 1.53 GB | 해당 도구를 다시 쓰면 다운로드가 필요할 수 있습니다. |
+| [완료된 검증 작업의 임시 DB](Showcase/macbook-air/03-test-db.png) | 대용량 테스트 전용 DB 4개 | 1.08 GB | 운영 DB와 가장 최근의 시험 폴더는 유지했습니다. |
+| [APFS 중복 저장 블록 최적화](Showcase/macbook-air/04-apfs.png) | 검증용 브라우저와 업데이트 캐시 파일 41개 | 0.92 GB | 기존 경로에서 따로 수정할 수 있습니다. 바뀐 블록은 공간을 다시 씁니다. |
+| [과거 CI 로그 압축 보관](Showcase/macbook-air/05-logs.png) | 로그 934개를 ZIP 2개로 보관 | 0.30 GB | 모두 풀어 SHA-256을 대조했습니다. 필요할 때 압축을 풀어 읽습니다. |
+| [격리된 uv 캐시](Showcase/macbook-air/06-uv.png) | 종료된 검증 환경 2곳 | 0.27 GB | 평소 쓰는 Python 개발 환경의 캐시는 유지했습니다. |
+
+**항목 합계 6.27 GB와 순증가량 6.15 GB가 다른 이유**
+
+로그는 압축 전후의 파일 할당량을 비교했고, 나머지는 각 작업 직전과 직후의 여유 공간 변화를 측정했습니다. 작업 사이에도 다른 앱이 디스크를 사용합니다. 전체 결과에는 처음과 마지막의 여유 공간 차이인 **6,152,003,584바이트**를 썼습니다. 다른 Mac의 예상 확보량은 사용 환경에 따라 달라집니다.
+
+<details>
+<summary>정리 직후 실제 앱 화면 보기 · 여유 공간 86.03 GB</summary>
+
+![정리 직후 MacBook Air에서 캡처한 Disk Space 시작 화면. 전체 494.33 GB 중 사용 가능한 공간 86.03 GB, 사용률 82.6%](Showcase/macbook-air/07-app-after.png)
+
+</details>
+
+[실제 앱 화면 원본](Showcase/macbook-air/07-app-after.png) · [실측 보고서 PDF](Showcase/macbook-air/DiskSpace-report.pdf) · [여섯 항목의 상세 화면 모아 보기](Showcase/macbook-air/README.md)
 
 ## 시작하기
 
