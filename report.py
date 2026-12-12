@@ -1,0 +1,172 @@
+import argparse
+import json
+import os
+import stat
+import sys
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+from typing import TypedDict, cast
+
+from disk_audit import DATALESS, scan
+from preview import project
+
+PROTECTED = frozenset({
+    "backups", "system-data", "recovery", "ai-history", "ai-profiles", "orca-app",
+    "workspace-history", "workspaces", "docker", "system-variable", "other-users",
+})
+REVIEW = frozenset({"downloads", "ci", "npm", "app-cache", "other-cache", "evidence", "models"})
+
+
+class Group(TypedDict):
+    id: str
+    files: int
+    private: int
+    allocated: int
+    logical: int
+    unknown: int
+    decision: str
+    reason: str
+
+
+def classify(name: str, info: Counter[str]) -> Group:
+    if name in PROTECTED:
+        decision, reason = "protect", "protected"
+    elif info["unknownFiles"]:
+        decision, reason = "hold", "partial"
+    elif name in REVIEW:
+        decision, reason = "review", "needs-check"
+    elif name in {"apps", "apple-dev", "git-projects", "android", "ai-tools"}:
+        decision, reason = "keep", "reuse"
+    else:
+        decision, reason = "hold", "unknown"
+    return {"id": name, "files": info["files"], "private": info["private"],
+            "allocated": info["allocated"], "logical": info["logical"],
+            "unknown": info["unknownFiles"], "decision": decision, "reason": reason}
+
+
+def summarize(raw: dict[str, object]) -> dict[str, object]:
+    stats = Counter(cast(dict[str, int], raw["totals"]))
+    groups = [classify(k, Counter(v)) for k, v in
+              cast(dict[str, dict[str, int]], raw["groups"]).items()]
+    for key in ("files", "private", "allocated", "logical"):
+        if sum(cast(int, group.get(key)) for group in groups) != stats[key]:
+            raise ValueError("범주 합계 불일치")
+    volume = cast(dict[str, int], raw["volume"])
+    skipped = cast(dict[str, int], raw["skipped"])
+    incomplete = any(v and k not in ("duplicateLink", "linkOrSpecial")
+                     for k, v in skipped.items()) or stats["unknownFiles"] > 0
+    free = cast(int, raw["freeAfter"])
+    decisions: Counter[str] = Counter()
+    for row in groups:
+        decisions[row["decision"]] += row["private"]
+    projection = project(free, [])
+
+    result: dict[str, object] = {
+        "schema": 1, "scope": raw["scope"], "rules": raw["rules"],
+        "startUTC": raw["startUTC"], "endUTC": raw["endUTC"], "durationSeconds": raw["durationSeconds"],
+        "free": free, "freeBefore": raw["freeBefore"], "capacity": volume["capacity"],
+        **projection,
+        "conditionalBytes": 0, "files": stats["files"], "private": stats["private"],
+        "allocated": stats["allocated"], "logical": stats["logical"],
+        "multiLinkPrivate": stats["multiLinkPrivate"], "unknownAllocated": stats["unknownAllocated"],
+        "unknownFiles": stats["unknownFiles"], "partial": incomplete, "skipped": sum(skipped.values()),
+        "exclusions": skipped, "decisionBytes": dict(decisions),
+        "groups": sorted(groups, key=lambda r: (-r["private"], r["id"])),
+    }
+    if "volumeUsed" in volume:
+        result["volumeUsed"] = volume["volumeUsed"]
+        result["unattributed"] = volume["volumeUsed"] - stats["private"]
+        result["outsideVolume"] = volume["capacity"] - free - volume["volumeUsed"]
+    return result
+
+
+def compare(current: dict[str, object], earlier: dict[str, object]) -> dict[str, object]:
+    for key in ("schema", "rules", "scope"):
+        if (not current.get(key) or type(current[key]) is not type(earlier.get(key))
+                or current[key] != earlier.get(key)):
+            raise ValueError("검사 범위 또는 규칙 불일치")
+    if (any(type(earlier[k]) is not int or cast(int, earlier[k]) < 0
+            for k in ("free", "unknownFiles", "private")) or type(earlier["partial"]) is not bool):
+        raise ValueError("과거 측정값 오류")
+    start = datetime.fromisoformat(str(earlier["endUTC"]))
+    end = datetime.fromisoformat(str(current["endUTC"]))
+    if start.tzinfo is None or end.tzinfo is None or end <= start:
+        raise ValueError("잘못된 관측 시각")
+
+    def sizes(snapshot: dict[str, object]) -> dict[str, int]:
+        rows = cast(list[Group], snapshot["groups"])
+        if (not isinstance(rows, list) or any(not isinstance(r, dict)
+                or type(r["private"]) is not int or r["private"] < 0
+                or not isinstance(r["id"], str) for r in rows)):
+            raise ValueError("집계 형식 오류")
+        result = {r["id"]: r["private"] for r in rows}
+        if len(result) != len(rows) or sum(result.values()) != snapshot["private"]:
+            raise ValueError("과거 관측 합계 불일치")
+        return result
+
+    old, new = sizes(earlier), sizes(current)
+    return {"elapsedSeconds": int((end - start).total_seconds()),
+            "partial": bool(current["partial"] or earlier["partial"]),
+            "coverageChanged": (current["exclusions"] != earlier["exclusions"]
+                                or current["unknownFiles"] != earlier["unknownFiles"]),
+            "freeChange": cast(int, current["free"]) - cast(int, earlier["free"]),
+            "privateChanges": {k: new.get(k, 0) - old.get(k, 0) for k in sorted(new.keys() | old.keys())}}
+
+
+def previous(path: Path) -> dict[str, object]:
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(fd)
+        if (not stat.S_ISREG(info.st_mode) or info.st_size > 2_000_000
+                or getattr(info, "st_flags", 0) & DATALESS):
+            raise ValueError("비교 파일 확인 필요")
+        result = json.loads(stream.read(2_000_001))
+    if not isinstance(result, dict):
+        raise TypeError("집계 형식 오류")
+    return result
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="읽기 전용 용량 분석과 동일 범위의 변화 추적")
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--compare", type=Path, help="이전 report.py JSON")
+    parser.add_argument("--developer", action="store_true", help="개발 도구 상태 조회")
+    parser.add_argument("--skip-private", action="store_true", help="Data 볼륨의 개인 폴더와 앱 보관함 제외")
+    parser.add_argument("--duplicates", action="store_true", help="선택 폴더 바로 아래 로컬 일반 파일 내용 대조")
+    parser.add_argument("--archive", choices=["logs", "documents"], help="오래된 자료의 원문 압축 모의 검증")
+    args = parser.parse_args()
+    try:
+        if args.archive and args.duplicates:
+            parser.error("중복 비교와 압축 분석은 개별로 실행하세요.")
+        if args.archive or args.duplicates:
+            from disk_audit import local_root
+            local_root(args.root, contents=True)
+        if args.skip_private and (args.root != Path("/System/Volumes/Data")
+                                  or args.duplicates or args.archive or args.developer):
+            parser.error("개인 폴더 제외는 Data 볼륨의 메타데이터 검사 전용입니다.")
+        report = summarize(scan(args.root, skip_private=args.skip_private))
+        if args.compare:
+            report["change"] = compare(report, previous(args.compare))
+        if args.developer:
+            from developer_audit import inspect_environment
+            report["developer"] = inspect_environment(args.root)
+        if args.duplicates:
+            from duplicates import inspect_files
+            report["duplicates"] = inspect_files(args.root)
+        if args.archive:
+            from archive_review import review
+            logs = args.archive == "logs"
+            archive = review(args.root, logs=logs, days=90 if logs else 30, verify_paths=True)
+            report["archive"] = archive
+            net = cast(dict[str, int], archive["review"]).get("archiveNet", 0)
+            report["conditionalBytes"] = max(0, net)
+        print(json.dumps(report, sort_keys=True))
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, ImportError) as error:
+        parser.error(f"보고서 작성 중단 ({type(error).__name__})")
+    except KeyboardInterrupt:
+        sys.exit(130)
+
+
+if __name__ == "__main__":
+    main()
